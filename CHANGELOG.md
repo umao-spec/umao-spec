@@ -6,6 +6,19 @@ The format follows the structure: Version — Date — Status — Summary.
 
 ---
 
+## 1.0.2 — 2026-03-26 — Draft
+
+Primer additions: feature overview, research sources, and future directions. No normative changes.
+
+### Added
+
+- **Feature Overview** (`primer/feature-overview.md`): Consolidated feature/capability matrix covering all UMAO 1.0 capabilities across primitives, Graph IR, state model, distributed execution, security, budget enforcement, validation, CloudEvents, A2A binding, pause/resume, defaults, compatibility, conformance, and tooling.
+- **Research Sources** (`primer/research-sources.md`): Intellectual heritage and bibliography tracing UMAO's design to IEC 61131-3/61499 function blocks, multi-agent AI frameworks (OpenAI Swarm, AutoGen, Google ADK, LangGraph, Anthropic, Semantic Kernel), and research papers (Mixture-of-Agents, sparse debate, MetaOrch). Includes research-to-spec mapping table.
+- **Future Directions** (`primer/future-directions.md`): Open research questions (sub-graph composition, neural orchestration, multi-tenant sessions) and extension points (OTel observability mapping, three-tier authority hierarchy, durable workflow persistence).
+- Updated `README.md` to link new primer documents.
+
+---
+
 ## 1.0.1 — 2026-03-26 — Draft
 
 Implementation alignment update. All changes are backward-compatible within `umao-1.0`.

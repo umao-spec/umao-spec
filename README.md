@@ -47,6 +47,9 @@ Start here:
 | [`schemas/`](schemas/) | Machine-readable JSON Schema definitions |
 | [`examples/`](examples/) | Validated Graph IR examples |
 | [`conformance/`](conformance/) | Conformance test cases and fixtures |
+| [`primer/feature-overview.md`](primer/feature-overview.md) | Consolidated feature/capability matrix for UMAO 1.0 |
+| [`primer/research-sources.md`](primer/research-sources.md) | Inspiration, research bibliography, and intellectual heritage |
+| [`primer/future-directions.md`](primer/future-directions.md) | Open research questions and future extension points |
 
 ---
 

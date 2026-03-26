@@ -111,3 +111,9 @@ For a complete walkthrough of nine patterns — Sequential Workflow, Concurrent 
 - **Examples:** `examples/` — complete, validated Graph IR examples for common patterns
 - **Conformance:** `conformance/` — test cases and fixtures for validating implementations
 - **Primer:** `primer/` — non-normative guides, architecture overview, comparisons, and design patterns
+
+### Additional Primer Documents
+
+- **[Feature Overview](feature-overview.md)** — consolidated feature/capability matrix for UMAO 1.0
+- **[Research Sources](research-sources.md)** — intellectual heritage, bibliography, and research-to-spec mapping
+- **[Future Directions](future-directions.md)** — open research questions and extension points beyond 1.0
