@@ -80,7 +80,7 @@ The `Delegate` primitive does not contain protocol-specific logic. It specifies 
 
 ### Collect-Only Default for Aggregate
 
-The default strategy for `Aggregate` is `collect` — gather all upstream results into a list without merging or voting. More advanced strategies (`vote`, `merge`) are opt-in. This default choice prioritizes determinism and auditability: a collected list is a complete and lossless record of what every upstream agent produced, whereas a merge or vote operation discards information. Downstream nodes (typically a synthesis Delegate) can then decide how to interpret the collected results, keeping that decision inside the LLM where it belongs.
+The default strategy for `Aggregate` is `collect_only` — gather all upstream results into a list without merging or voting. More advanced strategies (`vote`, `merge`) are opt-in. This default choice prioritizes determinism and auditability: a collected list is a complete and lossless record of what every upstream agent produced, whereas a merge or vote operation discards information. Downstream nodes (typically a synthesis Delegate) can then decide how to interpret the collected results, keeping that decision inside the LLM where it belongs.
 
 ### Event-First Monitoring
 
@@ -88,7 +88,7 @@ The default strategy for `Aggregate` is `collect` — gather all upstream result
 
 ### Canonical `next_coord_action` Envelope
 
-`FlowControl` outputs a single, strongly-typed `next_coord_action` object whose `action` field is an enum (`continue`, `halt`, `patch`, `reroute`). This canonical shape ensures that the runtime can parse and dispatch coordination decisions deterministically, without relying on free-text LLM output. Policy gating (e.g., `allowed_patch_ops`) is declared in the `FlowControl` traits, not inside an LLM prompt, providing a hard boundary between AI judgment and operational policy.
+`FlowControl` outputs a single, strongly-typed `next_coord_action` object whose `action` field is an enum (`forward`, `loop`, `branch`, `escalate`, `patch`). This canonical shape ensures that the runtime can parse and dispatch coordination decisions deterministically, without relying on free-text LLM output. Policy gating (e.g., `allowed_patch_ops`) is declared in the `FlowControl` traits, not inside an LLM prompt, providing a hard boundary between AI judgment and operational policy.
 
 ### CloudEvents at Boundaries
 

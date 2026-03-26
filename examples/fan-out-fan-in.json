@@ -36,10 +36,10 @@
       "fb_id": "AGGREGATE_RESULTS",
       "cfb_type": "Aggregate",
       "ports": {
-        "inputs": ["task_results_a", "task_results_b", "aggregation_strategy"],
-        "outputs": ["aggregated_output", "aggregation_meta"]
+        "inputs": ["task_results", "aggregation_strategy"],
+        "outputs": ["aggregate_result"]
       },
-      "guard": {"timeout_ms": 60000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 60000},
       "traits": {"strategy": "collect_only", "min_responses": "2"}
     }
   ],
@@ -56,17 +56,18 @@
     },
     {
       "from": {"fb_id": "DELEGATE_WORKER_A", "port": "task_results"},
-      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_a"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results"},
       "kind": "depends_on"
     },
     {
       "from": {"fb_id": "DELEGATE_WORKER_B", "port": "task_results"},
-      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_b"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results"},
       "kind": "depends_on"
     }
   ],
   "meta": {
     "spec_version": "umao-1.0",
+    "sealed": true,
     "created_by": "llm-planner",
     "normalized": true
   }

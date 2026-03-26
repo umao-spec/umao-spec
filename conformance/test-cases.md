@@ -95,15 +95,15 @@ This document describes the normative conformance test cases for the UMAO specif
 
 ### TC-PC-02 — Aggregate Output Shape
 
-**Input:** An `AggregateOutput` object with `aggregated_output` populated and `aggregation_meta` present.  
+**Input:** An `AggregateOutput` object with `aggregate_result` containing `outputs` array and `strategy` field.  
 **Expected:** ACCEPTED. `strategy` must be one of `collect_only`, `vote`, `llm_synthesize`.
 
 ---
 
 ### TC-PC-03 — Monitor Output Shape
 
-**Input:** A `MonitorOutput` containing an `anomaly_event` with `anomaly_type`, `severity`, and `observed_node` fields.  
-**Expected:** ACCEPTED. The anomaly envelope must be a structured object, not a free-form string.
+**Input:** A `MonitorOutput` containing an `anomaly_event` with `kind`, `severity`, `confidence`, `topic`, `signals`, and `ts` fields.  
+**Expected:** ACCEPTED. The anomaly event must conform to the AnomalyEvent schema.
 
 ---
 
@@ -146,7 +146,7 @@ This document describes the normative conformance test cases for the UMAO specif
 
 ### TC-CE-04 — Terminal Event Semantics
 
-**Input:** A `org.umao.coordination.run.completed` event received after a `org.umao.coordination.node.completed` event for the last node.  
+**Input:** A `org.umao.coordination.execution.complete` event received after a `org.umao.coordination.node.completed` event for the last node.  
 **Expected:** ACCEPTED and treated as terminal. A conformant consumer MUST close the SSE stream and stop processing further events after receiving a terminal run-level event.
 
 ---

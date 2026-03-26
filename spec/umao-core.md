@@ -495,71 +495,47 @@ In all forms, the coordinator MUST NOT assume a specific transport protocol beyo
 
 ## 5. Graph IR Format
 
-The Graph IR is the normative data contract between the planner and the executor. This section defines its required structure.
+The Graph IR is the normative data contract between the planner and the executor. The complete wire-format specification — field names, JSON schemas, node and edge schemas, and hot-patch operations — is defined in the companion document [`spec/umao-graph-ir.md`](umao-graph-ir.md). This section defines the semantic requirements that any conforming Graph IR document MUST satisfy.
 
 ### 5.1 Required Metadata
 
-Every Graph IR document MUST contain a top-level `metadata` object with the following fields:
+Every Graph IR document MUST contain a `meta` object (see `umao-graph-ir.md` §3.1) with at minimum:
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `spec_version` | string | REQUIRED | MUST be `"umao-1.0"` for documents conforming to this specification. |
-| `graph_id` | string | REQUIRED | A stable, globally unique identifier for this graph definition. MUST be a UUID v4 or a URI. |
-| `execution_id` | string | OPTIONAL | A unique identifier for this specific execution of the graph. If absent, the coordinator MUST assign one before beginning execution. |
-| `sealed` | boolean | REQUIRED | MUST be `true`. A conforming executor MUST reject any graph where this field is absent or `false`. |
-| `created_at` | string | RECOMMENDED | ISO 8601 timestamp of when the graph was authored. |
-| `description` | string | OPTIONAL | Human-readable description of the graph's purpose. |
-| `schema_extensions` | object | OPTIONAL | Vendor-specific extension fields. Extension fields MUST be namespaced to avoid collision (e.g., `"org.example.myfield"`). |
+- **`spec_version`**: MUST be `"umao-1.0"` for documents conforming to this specification.
+- **`sealed`**: MUST be `true`. A conforming executor MUST reject any graph where `sealed` is absent or `false`. The planner MUST set `sealed` to `true` after completing the graph (or the normalization layer MUST set it before handing the graph to the executor).
 
-**JSON Example:**
+The graph MUST also carry:
 
-```json
-{
-  "metadata": {
-    "spec_version": "umao-1.0",
-    "graph_id": "550e8400-e29b-41d4-a716-446655440000",
-    "execution_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    "sealed": true,
-    "created_at": "2025-09-01T12:00:00Z",
-    "description": "Document analysis and summarization workflow"
-  }
-}
-```
+- **`graph_id`**: A stable, globally unique identifier (UUID v4 or URI). MUST NOT change after graph creation.
+- **`version`**: An integer version counter, starting at `1`, incremented by exactly `1` on each modification (including hot-patches).
 
 ### 5.2 Node Structure
 
-Each entry in the `nodes` array MUST conform to the following structure:
+Each node in the `nodes` array MUST carry:
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `id` | string | REQUIRED | Unique identifier within this graph. MUST be stable and not change after sealing. |
-| `type` | string | REQUIRED | One of: `"select"`, `"delegate"`, `"aggregate"`, `"monitor"`, `"flow_control"`. |
-| `agent` | string or object | CONDITIONAL | REQUIRED for `"delegate"` nodes. MAY be present on `"aggregate"` nodes using `llm_synthesize` strategy. MUST NOT be present on `"select"` or `"flow_control"` nodes. |
-| `input_mapping` | object | OPTIONAL | JSON path expressions mapping context fields to task input fields. |
-| `output_key` | string | OPTIONAL | Key under which this node's output is stored in materialized state. |
-| `edges` | array | REQUIRED | Array of edge objects. See Section 5.3. |
-| `flow_policy` | FlowPolicySpec | CONDITIONAL | REQUIRED for `"flow_control"` nodes. |
-| `wait_for` | array of node IDs | OPTIONAL | OPTIONAL for `"aggregate"` nodes (readiness is primarily determined by incoming `depends_on` edges; if present, `wait_for` MUST be consistent with edge topology). OPTIONAL for `"flow_control"` nodes acting as join points. |
-| `watch` | array | CONDITIONAL | REQUIRED for `"monitor"` nodes operating in watch condition mode. OPTIONAL for structural detector mode. |
-| `timeout` | ISO 8601 duration | OPTIONAL | Node-level timeout. |
-| `on_timeout` | node ID | OPTIONAL | Node to activate on timeout. |
-| `metadata` | object | OPTIONAL | Arbitrary node-level annotations. Not interpreted by the executor. |
+- **`fb_id`**: A unique, stable string identifier within the graph.
+- **`cfb_type`**: One of `"Select"`, `"Delegate"`, `"Aggregate"`, `"Monitor"`, `"FlowControl"`.
+- **`ports`**: Input and output port declarations. See `umao-graph-ir.md` §4 and §7 for canonical port sets per CFB type.
+- **`guard`**: Resource constraints (`retry`, `budget_usd`, `timeout_ms`). See `umao-graph-ir.md` §6.
+
+Nodes MAY carry additional fields (`traits`, `wait_for`, `watch`, etc.) as defined in the wire-format specification.
+
+Agent bindings on `Delegate` nodes are expressed via the `traits` map (e.g., `"target_agent"`) rather than a top-level `agent` field. See Section 4.3 for the binding forms.
 
 ### 5.3 Edge Structure
 
-Each entry in a node's `edges` array MUST conform to the following structure:
+Edges are defined in a top-level `edges` array (not nested inside nodes). Each edge connects a source port on one node to a target port on another and carries a `kind` field:
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `to` | string | REQUIRED | ID of the target node. MUST refer to a node defined in the same Graph IR document. |
-| `guard` | GuardCondition or `"default"` | OPTIONAL | Guard condition controlling edge traversal. See Section 5.4. |
-| `on_failure` | boolean | OPTIONAL | If `true`, this edge is activated only when the source node produces a failure result. At most one `on_failure` edge MAY be declared per node. |
-| `kind` | string | OPTIONAL | Edge semantic type for the CFB wire format: `"depends_on"`, `"parallel"`, `"fallback"`, or `"conditional"`. See Section 5.3.1. |
-| `label` | string | OPTIONAL | Human-readable label for documentation or visualization. Not interpreted by the executor. |
+- `"depends_on"` — sequential data dependency (target waits for source completion)
+- `"parallel"` — concurrent execution (target may run alongside source)
+- `"fallback"` — failure recovery path (target activates only when source fails)
+- `"conditional"` — guarded branch (target activates when a predicate evaluates to `true`)
+
+See `umao-graph-ir.md` §5 and §8 for the full edge schema and semantics.
 
 The coordinator MUST NOT traverse an edge whose guard condition evaluates to `false`.
 
-Edges MUST NOT form cycles unless the `flow_policy` on an enclosing `"flow_control"` node explicitly enables looping via `"allow_cycles": true`. A graph with cycles and no explicit loop policy MUST be rejected by a conforming executor at validation time.
+Edges MUST NOT form cycles unless a `FlowControl` node in the graph explicitly enables looping via `"allow_cycles": true` in its policy. A graph with cycles and no explicit loop policy MUST be rejected by a conforming executor at validation time.
 
 ### 5.4 Guard Conditions
 
@@ -880,354 +856,36 @@ The following behaviors are defined by this specification but are OPTIONAL. Impl
 
 ## Appendix A: JSON Schema References
 
-The following JSON Schemas are informative complements to the normative text in this specification. In case of conflict, the normative text takes precedence.
+The following machine-readable JSON Schemas are the authoritative complements to the normative text. In case of conflict between this document and a schema file, the normative prose in this specification takes precedence.
 
-### Graph IR Top-Level Schema
+| Schema | File | Scope |
+|---|---|---|
+| Graph IR | [`schemas/graph-ir.schema.json`](../schemas/graph-ir.schema.json) | Top-level graph, nodes, edges, guards, ports, edge predicates |
+| Primitive Contracts | [`schemas/primitive-contracts.schema.json`](../schemas/primitive-contracts.schema.json) | I/O envelope shapes for each CFB type |
+| FlowPolicySpec | [`schemas/flow-policy.schema.json`](../schemas/flow-policy.schema.json) | ReactionPolicy anomaly routing rules |
+| CloudEvents Extensions | [`schemas/cloudevents-extension.json`](../schemas/cloudevents-extension.json) | UMAO CloudEvents extension attributes |
 
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "org.umao.coordination.graph-ir.v1.0",
-  "title": "UMAO Graph IR",
-  "type": "object",
-  "required": ["metadata", "nodes"],
-  "properties": {
-    "metadata": {
-      "type": "object",
-      "required": ["spec_version", "graph_id", "sealed"],
-      "properties": {
-        "spec_version": { "type": "string", "const": "umao-1.0" },
-        "graph_id":     { "type": "string" },
-        "execution_id": { "type": "string" },
-        "sealed":       { "type": "boolean", "const": true },
-        "created_at":   { "type": "string", "format": "date-time" },
-        "description":  { "type": "string" },
-        "schema_extensions": { "type": "object" }
-      },
-      "additionalProperties": false
-    },
-    "nodes": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/Node" },
-      "minItems": 1
-    }
-  },
-  "$defs": {
-    "Node": {
-      "type": "object",
-      "required": ["id", "type", "edges"],
-      "properties": {
-        "id":            { "type": "string" },
-        "type":          { "type": "string", "enum": ["select", "delegate", "aggregate", "monitor", "flow_control"] },
-        "agent":         { "oneOf": [{ "type": "string" }, { "type": "object" }] },
-        "input_mapping": { "type": "object" },
-        "output_key":    { "type": "string" },
-        "edges":         { "type": "array", "items": { "$ref": "#/$defs/Edge" } },
-        "flow_policy":   { "$ref": "#/$defs/FlowPolicySpec" },
-        "wait_for":      { "type": "array", "items": { "type": "string" } },
-        "watch":         { "type": "array" },
-        "accepts":       { "type": "array", "items": { "type": "string" } },
-        "timeout":       { "type": "string" },
-        "on_timeout":    { "type": "string" },
-        "metadata":      { "type": "object" }
-      }
-    },
-    "Edge": {
-      "type": "object",
-      "required": ["to"],
-      "properties": {
-        "to":         { "type": "string" },
-        "guard":      { "oneOf": [{ "$ref": "#/$defs/GuardCondition" }, { "type": "string", "const": "default" }] },
-        "on_failure": { "type": "boolean" },
-        "signal":     { "type": "string" },
-        "label":      { "type": "string" }
-      }
-    },
-    "GuardCondition": {
-      "type": "object",
-      "oneOf": [
-        { "required": ["path"],
-          "properties": {
-            "path": { "type": "string" },
-            "eq":   {},
-            "neq":  {},
-            "gt":   { "type": "number" },
-            "gte":  { "type": "number" },
-            "lt":   { "type": "number" },
-            "lte":  { "type": "number" },
-            "in":   { "type": "array" },
-            "not_in": { "type": "array" },
-            "exists": { "type": "boolean" },
-            "not_exists": { "type": "boolean" },
-            "matches": { "type": "string" }
-          }
-        },
-        { "required": ["all"], "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/GuardCondition" } } } },
-        { "required": ["any"], "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/GuardCondition" } } } }
-      ]
-    },
-    "FlowPolicySpec": {
-      "type": "object",
-      "properties": {
-        "max_parallel":     { "type": "integer", "minimum": 1 },
-        "retry":            { "$ref": "#/$defs/RetrySpec" },
-        "timeout":          { "type": "string" },
-        "on_timeout":       { "type": "string" },
-        "join_mode":        { "type": "string", "enum": ["all", "any", "quorum"] },
-        "quorum_fraction":  { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
-        "fail_fast":        { "type": "boolean" },
-        "allow_cycles":     { "type": "boolean" }
-      }
-    },
-    "RetrySpec": {
-      "type": "object",
-      "required": ["max_attempts"],
-      "properties": {
-        "max_attempts":     { "type": "integer", "minimum": 1 },
-        "backoff":          { "type": "string", "enum": ["none", "linear", "exponential"] },
-        "initial_delay":    { "type": "string" },
-        "max_delay":        { "type": "string" },
-        "retryable_errors": { "type": "array", "items": { "type": "string" } }
-      }
-    }
-  }
-}
-```
+See also: [`spec/umao-graph-ir.md`](umao-graph-ir.md) for the full wire-format specification.
 
 ---
 
 ## Appendix B: Example Graphs
 
-### Example 1: Linear Document Processing Pipeline
+Complete, validated Graph IR examples using the CFB wire format are available in the [`examples/`](../examples/) directory. The following patterns are provided:
 
-A simple three-step pipeline: extract text, summarize, then route to either an archive or a review queue depending on summary confidence.
+| Example | File | Pattern |
+|---|---|---|
+| Sequential Pipeline | [`examples/sequential-pipeline.json`](../examples/sequential-pipeline.json) | Linear Delegate chain |
+| Fan-out / Fan-in | [`examples/fan-out-fan-in.json`](../examples/fan-out-fan-in.json) | Parallel workers with Aggregate |
+| Monitored Workflow | [`examples/monitored-workflow.json`](../examples/monitored-workflow.json) | Monitor + FlowControl anchors |
+| Reflection Loop | [`examples/reflection-loop.json`](../examples/reflection-loop.json) | Generator → Critic → loop or finalize |
+| Human-in-the-Loop | [`examples/human-in-the-loop.json`](../examples/human-in-the-loop.json) | Delegate `input_required` + FlowControl `escalate` |
+| Handoffs | [`examples/handoffs.json`](../examples/handoffs.json) | Agent-to-agent handoff chain |
+| Mixture of Agents | [`examples/mixture-of-agents.json`](../examples/mixture-of-agents.json) | Multi-agent parallel with synthesis |
+| Graph Patch | [`examples/graph-patch.json`](../examples/graph-patch.json) | Hot-patch `CoordAction` with `AddNode`/`AddEdge` ops |
+| CloudEvents Envelope | [`examples/cloudevents-envelope.json`](../examples/cloudevents-envelope.json) | UMAO CloudEvents boundary event |
 
-```json
-{
-  "metadata": {
-    "spec_version": "umao-1.0",
-    "graph_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "sealed": true,
-    "description": "Document processing: extract → summarize → route"
-  },
-  "nodes": [
-    {
-      "id": "extract-text",
-      "type": "delegate",
-      "agent": "text-extractor",
-      "output_key": "extracted_text",
-      "edges": [{ "to": "summarize" }]
-    },
-    {
-      "id": "summarize",
-      "type": "delegate",
-      "agent": "summarizer-agent",
-      "input_mapping": { "text": "$.extracted_text" },
-      "output_key": "summary",
-      "edges": [{ "to": "route-by-confidence" }]
-    },
-    {
-      "id": "route-by-confidence",
-      "type": "select",
-      "edges": [
-        {
-          "to": "archive",
-          "guard": { "path": "$.summary.confidence", "gte": 0.85 }
-        },
-        {
-          "to": "manual-review",
-          "guard": "default"
-        }
-      ]
-    },
-    {
-      "id": "archive",
-      "type": "delegate",
-      "agent": "archive-service",
-      "input_mapping": { "summary": "$.summary" },
-      "edges": []
-    },
-    {
-      "id": "manual-review",
-      "type": "delegate",
-      "agent": "review-queue-service",
-      "input_mapping": { "summary": "$.summary" },
-      "edges": []
-    }
-  ]
-}
-```
-
-### Example 2: Parallel Analysis with Human Approval Gate
-
-Run three analysis agents in parallel, merge results, await human approval, then either publish or discard.
-
-```json
-{
-  "metadata": {
-    "spec_version": "umao-1.0",
-    "graph_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-    "sealed": true,
-    "description": "Parallel analysis with human approval gate"
-  },
-  "nodes": [
-    {
-      "id": "fan-out",
-      "type": "flow_control",
-      "flow_policy": {
-        "max_parallel": 3,
-        "join_mode": "all",
-        "timeout": "PT5M",
-        "on_timeout": "analysis-timeout"
-      },
-      "edges": [
-        { "to": "sentiment" },
-        { "to": "keywords" },
-        { "to": "entities" }
-      ]
-    },
-    {
-      "id": "sentiment",
-      "type": "delegate",
-      "agent": "sentiment-agent",
-      "output_key": "sentiment_result",
-      "edges": [{ "to": "merge-results" }]
-    },
-    {
-      "id": "keywords",
-      "type": "delegate",
-      "agent": "keyword-agent",
-      "output_key": "keyword_result",
-      "edges": [{ "to": "merge-results" }]
-    },
-    {
-      "id": "entities",
-      "type": "delegate",
-      "agent": "entity-agent",
-      "output_key": "entity_result",
-      "edges": [{ "to": "merge-results" }]
-    },
-    {
-      "id": "merge-results",
-      "type": "aggregate",
-      "wait_for": ["sentiment", "keywords", "entities"],
-      "strategy": "collect_only",
-      "output_key": "combined_analysis",
-      "edges": [{ "to": "await-approval" }]
-    },
-    {
-      "id": "await-approval",
-      "type": "delegate",
-      "agent": "human-review-agent",
-      "input_mapping": { "analysis": "$.combined_analysis" },
-      "output_key": "approval_decision",
-      "edges": [
-        { "to": "publish", "guard": { "path": "$.approval_decision.verdict", "eq": "approved" } },
-        { "to": "discard", "guard": "default" }
-      ]
-    },
-    {
-      "id": "publish",
-      "type": "delegate",
-      "agent": "publishing-service",
-      "edges": []
-    },
-    {
-      "id": "discard",
-      "type": "delegate",
-      "agent": "discard-service",
-      "edges": []
-    },
-    {
-      "id": "escalate",
-      "type": "delegate",
-      "agent": "escalation-service",
-      "edges": []
-    },
-    {
-      "id": "analysis-timeout",
-      "type": "delegate",
-      "agent": "timeout-handler-service",
-      "edges": []
-    }
-  ]
-}
-```
-
-### Example 3: Monitored Long-Running Job with Cost Guard
-
-A long-running agent task monitored for cost threshold exceedance, with retry policy and an emergency stop signal.
-
-```json
-{
-  "metadata": {
-    "spec_version": "umao-1.0",
-    "graph_id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
-    "sealed": true,
-    "description": "Long-running job with cost monitoring and emergency stop"
-  },
-  "nodes": [
-    {
-      "id": "run-job",
-      "type": "delegate",
-      "agent": "compute-job-agent",
-      "output_key": "job_result",
-      "flow_policy": {
-        "retry": {
-          "max_attempts": 3,
-          "backoff": "exponential",
-          "initial_delay": "PT5S",
-          "max_delay": "PT60S",
-          "retryable_errors": ["transient_failure", "timeout"]
-        }
-      },
-      "edges": [
-        { "to": "finalize" },
-        { "to": "handle-job-error", "on_failure": true }
-      ]
-    },
-    {
-      "id": "cost-monitor",
-      "type": "monitor",
-      "watch": [
-        {
-          "condition": { "path": "$.metrics.total_tokens", "gt": 100000 },
-          "emit": "cost_threshold_exceeded",
-          "edge_to": "emergency-stop"
-        }
-      ]
-    },
-    {
-      "id": "emergency-stop",
-      "type": "delegate",
-      "agent": "emergency-review-agent",
-      "output_key": "stop_decision",
-      "edges": [
-        { "to": "force-stop", "guard": { "path": "$.stop_decision.action", "eq": "stop" } },
-        { "to": "run-job",    "guard": "default" }
-      ]
-    },
-    {
-      "id": "finalize",
-      "type": "delegate",
-      "agent": "finalization-service",
-      "edges": []
-    },
-    {
-      "id": "handle-job-error",
-      "type": "delegate",
-      "agent": "error-handler-service",
-      "edges": []
-    },
-    {
-      "id": "force-stop",
-      "type": "delegate",
-      "agent": "job-termination-service",
-      "edges": []
-    }
-  ]
-}
-```
+All example files are validated against the corresponding JSON Schema in CI.
 
 ---
 

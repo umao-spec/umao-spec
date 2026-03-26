@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://umao.org/schemas/cloudevents-extension.json",
+  "$id": "https://umao-spec.org/schemas/cloudevents-extension.json",
   "title": "UMAO CloudEvents Extension Attributes",
   "description": "JSON Schema for the UMAO-specific CloudEvents extension attributes that accompany the mandatory CloudEvents fields on all UMAO coordination events.",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "graph_id": "550e8400-e29b-41d4-a716-446655440011",
-  "version": 0,
+  "version": 1,
   "nodes": [
     {
       "fb_id": "DELEGATE_TRIAGE",
@@ -19,7 +19,7 @@
         "inputs": ["task_spec"],
         "outputs": ["selected_agents"]
       },
-      "guard": {"timeout_ms": 5000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 5000},
       "traits": {}
     },
     {
@@ -77,6 +77,7 @@
   ],
   "meta": {
     "spec_version": "umao-1.0",
+    "sealed": true,
     "created_by": "design-patterns-primer",
     "description": "Handoff pattern: triage agent classifies, Select routes to specialist"
   }

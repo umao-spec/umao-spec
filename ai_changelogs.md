@@ -1,5 +1,20 @@
 # AI Changelogs
 
+## 2026-03-26 — Example and conformance Graph IR fixture alignment
+
+### Changes
+- Added `meta.sealed: true` (after `spec_version`) to nine Graph IR JSON files under `examples/` and `conformance/fixtures/valid-graphs/`.
+- Bumped top-level `version` from `0` to `1` where it was `0` (`reflection-loop`, `handoffs`, `human-in-the-loop`, `mixture-of-agents`).
+- Filled missing `guard.retry` / `guard.budget_usd` on Monitor, FlowControl, Select, and Aggregate nodes per primitive rules (`retry: 0`, `budget_usd: 0` where absent).
+- Normalized Aggregate nodes to canonical ports: inputs use `task_results` (plus `aggregation_strategy` in `fan-out-fan-in` where that port existed); outputs use `aggregate_result`; updated all edges that referenced `task_results_*`, `aggregated_output`, or `aggregation_meta`.
+
+### Files touched
+- `examples/sequential-pipeline.json`, `examples/fan-out-fan-in.json`, `examples/monitored-workflow.json`, `examples/reflection-loop.json`, `examples/handoffs.json`, `examples/human-in-the-loop.json`, `examples/mixture-of-agents.json`, `conformance/fixtures/valid-graphs/minimal.json`, `conformance/fixtures/valid-graphs/normalized-with-anchors.json`
+
+### Tests
+- `python3 -c "json.load(...)"` on all listed files: OK
+- `check-jsonschema --schemafile schemas/graph-ir.schema.json` on all nine graphs: OK (exit 0)
+
 ## 2026-03-26 — Initial UMAO Specification Repository
 
 ### Changes

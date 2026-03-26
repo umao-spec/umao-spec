@@ -1,6 +1,6 @@
 {
   "graph_id": "550e8400-e29b-41d4-a716-446655440013",
-  "version": 0,
+  "version": 1,
   "nodes": [
     {
       "fb_id": "DELEGATE_ANALYSIS_A",
@@ -26,10 +26,10 @@
       "fb_id": "AGGREGATE_RESULTS",
       "cfb_type": "Aggregate",
       "ports": {
-        "inputs": ["task_results_a", "task_results_b"],
-        "outputs": ["aggregated_output", "aggregation_meta"]
+        "inputs": ["task_results"],
+        "outputs": ["aggregate_result"]
       },
-      "guard": {"timeout_ms": 60000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 60000},
       "traits": {"strategy": "collect_only", "min_responses": "2"}
     },
     {
@@ -39,7 +39,7 @@
         "inputs": ["observations", "coordination_state"],
         "outputs": ["anomaly_event"]
       },
-      "guard": {"timeout_ms": 120000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 120000},
       "traits": {
         "anchor": "true",
         "observe_nodes": "[\"DELEGATE_ANALYSIS_A\",\"DELEGATE_ANALYSIS_B\"]"
@@ -52,7 +52,7 @@
         "inputs": ["anomaly_event", "aggregate_result", "coordination_state"],
         "outputs": ["next_coord_action"]
       },
-      "guard": {"timeout_ms": 5000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 5000},
       "traits": {
         "anchor": "true",
         "rules": "{\"input_required\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
@@ -72,12 +72,12 @@
   "edges": [
     {
       "from": {"fb_id": "DELEGATE_ANALYSIS_A", "port": "task_results"},
-      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_a"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results"},
       "kind": "depends_on"
     },
     {
       "from": {"fb_id": "DELEGATE_ANALYSIS_B", "port": "task_results"},
-      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_b"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results"},
       "kind": "depends_on"
     },
     {
@@ -86,7 +86,7 @@
       "kind": "parallel"
     },
     {
-      "from": {"fb_id": "AGGREGATE_RESULTS", "port": "aggregated_output"},
+      "from": {"fb_id": "AGGREGATE_RESULTS", "port": "aggregate_result"},
       "to": {"fb_id": "DELEGATE_PUBLISH", "port": "task_spec"},
       "kind": "depends_on"
     },
@@ -98,6 +98,7 @@
   ],
   "meta": {
     "spec_version": "umao-1.0",
+    "sealed": true,
     "created_by": "design-patterns-primer",
     "description": "Human-in-the-loop: parallel analysis with FlowControl escalate for human approval"
   }

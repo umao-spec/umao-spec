@@ -53,7 +53,7 @@ A conformant UMAO Graph IR document MUST be a JSON object with the following top
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `graph_id` | String (UUID) | REQUIRED | Immutable unique identifier for the graph. MUST be assigned at graph creation and MUST NOT change. |
-| `version` | Integer | REQUIRED | Graph version counter. MUST be incremented by exactly 1 on each modification (including hot-patches). MUST start at 1. |
+| `version` | Integer | REQUIRED | Graph version counter. MUST start at 1 for a newly created graph and MUST be incremented by exactly 1 on each modification (including hot-patches). |
 | `nodes` | Array\<CfbNode\> | REQUIRED | Ordered array of graph nodes. MAY be empty only for graphs in initial creation state. |
 | `edges` | Array\<CfbEdge\> | REQUIRED | Ordered array of graph edges. MAY be empty. |
 | `meta` | Object | REQUIRED | Metadata object. MUST conform to the requirements in this section. |
@@ -65,6 +65,7 @@ The `meta` object MUST include:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec_version` | String | REQUIRED | MUST be present. MUST equal `"umao-1.0"`. Implementations MUST reject graphs where `spec_version` is absent or does not equal `"umao-1.0"`. |
+| `sealed` | Boolean | REQUIRED | MUST be `true`. A conforming executor MUST reject any graph where `sealed` is absent or `false`. The planner or normalization layer MUST set this to `true` before handing the graph to the executor. |
 | `created_by` | String | OPTIONAL | Informational. Identifies the subsystem or agent that created the graph. |
 
 Additional fields MAY be present in `meta` and MUST be ignored by consumers that do not recognize them.
@@ -170,11 +171,10 @@ The target node MAY execute only when a guard predicate on the edge evaluates to
 
 A raw planner graph is a graph produced directly by the planning subsystem. The following constraints MUST hold for raw planner graphs:
 
-- A raw planner graph MUST contain only `Delegate` nodes.
+- A raw planner graph MUST contain only `Delegate` nodes and, optionally, `Select` nodes as upstream selectors.
 - `Monitor` nodes MUST NOT appear in a raw planner graph.
 - `FlowControl` nodes MUST NOT appear in a raw planner graph.
 - `Aggregate` nodes MUST NOT appear in a raw planner graph.
-- `Select` nodes MAY appear in a raw planner graph as upstream selectors, but their presence is OPTIONAL.
 
 The raw planner graph represents the planner's intent and is the input to the normalization layer.
 

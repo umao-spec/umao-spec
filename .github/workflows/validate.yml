@@ -20,10 +20,14 @@ jobs:
             examples/sequential-pipeline.json \
             examples/fan-out-fan-in.json \
             examples/monitored-workflow.json \
+            examples/reflection-loop.json \
+            examples/handoffs.json \
+            examples/mixture-of-agents.json \
+            examples/human-in-the-loop.json \
             conformance/fixtures/valid-graphs/minimal.json \
             conformance/fixtures/valid-graphs/normalized-with-anchors.json
 
-      - name: Validate FlowControl output (graph-patch example uses primitive-contracts schema)
+      - name: Validate FlowControl output (graph-patch example)
         run: |
           check-jsonschema --schemafile schemas/primitive-contracts.schema.json \
             examples/graph-patch.json

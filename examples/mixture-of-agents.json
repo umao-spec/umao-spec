@@ -1,6 +1,6 @@
 {
   "graph_id": "550e8400-e29b-41d4-a716-446655440012",
-  "version": 0,
+  "version": 1,
   "nodes": [
     {
       "fb_id": "DELEGATE_PROPOSER_A",
@@ -36,10 +36,10 @@
       "fb_id": "AGGREGATE_PROPOSALS",
       "cfb_type": "Aggregate",
       "ports": {
-        "inputs": ["task_results_a", "task_results_b", "task_results_c"],
-        "outputs": ["aggregated_output", "aggregation_meta"]
+        "inputs": ["task_results"],
+        "outputs": ["aggregate_result"]
       },
-      "guard": {"timeout_ms": 60000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 60000},
       "traits": {"strategy": "collect_only", "min_responses": "3"}
     },
     {
@@ -56,27 +56,28 @@
   "edges": [
     {
       "from": {"fb_id": "DELEGATE_PROPOSER_A", "port": "task_results"},
-      "to": {"fb_id": "AGGREGATE_PROPOSALS", "port": "task_results_a"},
+      "to": {"fb_id": "AGGREGATE_PROPOSALS", "port": "task_results"},
       "kind": "depends_on"
     },
     {
       "from": {"fb_id": "DELEGATE_PROPOSER_B", "port": "task_results"},
-      "to": {"fb_id": "AGGREGATE_PROPOSALS", "port": "task_results_b"},
+      "to": {"fb_id": "AGGREGATE_PROPOSALS", "port": "task_results"},
       "kind": "depends_on"
     },
     {
       "from": {"fb_id": "DELEGATE_PROPOSER_C", "port": "task_results"},
-      "to": {"fb_id": "AGGREGATE_PROPOSALS", "port": "task_results_c"},
+      "to": {"fb_id": "AGGREGATE_PROPOSALS", "port": "task_results"},
       "kind": "depends_on"
     },
     {
-      "from": {"fb_id": "AGGREGATE_PROPOSALS", "port": "aggregated_output"},
+      "from": {"fb_id": "AGGREGATE_PROPOSALS", "port": "aggregate_result"},
       "to": {"fb_id": "DELEGATE_SYNTHESIZER", "port": "task_spec"},
       "kind": "depends_on"
     }
   ],
   "meta": {
     "spec_version": "umao-1.0",
+    "sealed": true,
     "created_by": "design-patterns-primer",
     "description": "Mixture of Agents: three proposers generate answers, synthesizer merges"
   }

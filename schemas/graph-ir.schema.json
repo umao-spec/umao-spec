@@ -14,8 +14,8 @@
     },
     "version": {
       "type": "integer",
-      "description": "Monotonically increasing version counter for this graph. Starts at 0 for a newly created graph and MUST be incremented on each hot-patch operation.",
-      "minimum": 0
+      "description": "Monotonically increasing version counter for this graph. MUST start at 1 for a newly created graph and MUST be incremented by exactly 1 on each hot-patch operation.",
+      "minimum": 1
     },
     "nodes": {
       "type": "array",
@@ -39,14 +39,19 @@
   "$defs": {
     "Meta": {
       "type": "object",
-      "description": "Graph-level metadata. spec_version MUST be present and MUST equal 'umao-1.0'.",
-      "required": ["spec_version"],
+      "description": "Graph-level metadata. spec_version and sealed MUST be present.",
+      "required": ["spec_version", "sealed"],
       "additionalProperties": true,
       "properties": {
         "spec_version": {
           "type": "string",
           "description": "On-wire UMAO specification version marker. MUST be 'umao-1.0' for documents conforming to this version of the specification.",
           "enum": ["umao-1.0"]
+        },
+        "sealed": {
+          "type": "boolean",
+          "description": "MUST be true. A conforming executor MUST reject any graph where sealed is absent or false. The planner or normalization layer MUST set this to true before handing the graph to the executor.",
+          "const": true
         },
         "created_by": {
           "type": "string",
@@ -69,7 +74,7 @@
     "Node": {
       "type": "object",
       "description": "A Coordination Function Block node. Each node represents one primitive in the coordination topology.",
-      "required": ["fb_id", "cfb_type", "ports", "guard", "traits"],
+      "required": ["fb_id", "cfb_type", "ports", "guard"],
       "additionalProperties": false,
       "properties": {
         "fb_id": {
@@ -96,7 +101,7 @@
     "Ports": {
       "type": "object",
       "description": "Named input and output port declarations for a node. Port names are referenced by edges.",
-      "required": [],
+      "required": ["inputs", "outputs"],
       "additionalProperties": false,
       "properties": {
         "inputs": {
@@ -105,8 +110,7 @@
           "items": {
             "type": "string",
             "minLength": 1
-          },
-          "default": []
+          }
         },
         "outputs": {
           "type": "array",
@@ -114,42 +118,39 @@
           "items": {
             "type": "string",
             "minLength": 1
-          },
-          "default": []
+          }
         }
       }
     },
     "Guard": {
       "type": "object",
-      "description": "Execution guard conditions for a node. Guards constrain resource usage and execution time.",
+      "description": "Execution guard conditions for a node. Guards constrain resource usage and execution time. All three fields are REQUIRED.",
+      "required": ["retry", "budget_usd", "timeout_ms"],
       "additionalProperties": false,
       "properties": {
         "retry": {
           "type": "integer",
-          "description": "Maximum number of retry attempts on transient failure. Inclusive range [1, 10].",
-          "minimum": 1,
+          "description": "Maximum number of retry attempts on transient failure. 0 means no retries.",
+          "minimum": 0,
           "maximum": 10
         },
         "budget_usd": {
           "type": "number",
-          "description": "Maximum USD budget for this node's execution (e.g., LLM token cost). Inclusive range [0.001, 1.0].",
-          "minimum": 0.001,
-          "maximum": 1.0
+          "description": "Maximum USD budget for this node's execution (e.g., LLM token cost). 0 means no budget enforcement.",
+          "minimum": 0
         },
         "timeout_ms": {
           "type": "integer",
-          "description": "Maximum execution time in milliseconds. Inclusive range [1000, 300000].",
+          "description": "Maximum execution time in milliseconds.",
           "minimum": 1000,
-          "maximum": 300000
+          "maximum": 600000
         }
       }
     },
     "Traits": {
       "type": "object",
-      "description": "Primitive-specific configuration key-value pairs. All values are strings. Semantics are defined per cfb_type in the UMAO Core Specification.",
-      "additionalProperties": {
-        "type": "string"
-      }
+      "description": "Primitive-specific configuration key-value pairs. Semantics are defined per cfb_type in the UMAO Core Specification.",
+      "additionalProperties": {}
     },
     "Edge": {
       "type": "object",

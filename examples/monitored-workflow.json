@@ -29,7 +29,7 @@
         "inputs": ["observations", "coordination_state"],
         "outputs": ["anomaly_event"]
       },
-      "guard": {"timeout_ms": 120000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 120000},
       "traits": {
         "anchor": "true",
         "observe_nodes": "[\"DELEGATE_RESEARCH\",\"DELEGATE_SYNTHESIS\"]",
@@ -44,7 +44,7 @@
         "inputs": ["anomaly_event", "aggregate_result", "coordination_state"],
         "outputs": ["next_coord_action"]
       },
-      "guard": {"timeout_ms": 5000},
+      "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 5000},
       "traits": {
         "anchor": "true",
         "rules": "{\"input_required\":\"escalate\",\"anomaly_policies\":[{\"match\":{\"severity_gte\":\"high\"},\"action\":\"loop\",\"target\":\"DELEGATE_RESEARCH\",\"max_loops\":2,\"reason_template\":\"Anomaly detected: {kind}\"}],\"default_anomaly_action\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
@@ -65,6 +65,7 @@
   ],
   "meta": {
     "spec_version": "umao-1.0",
+    "sealed": true,
     "created_by": "normalization-layer"
   }
 }

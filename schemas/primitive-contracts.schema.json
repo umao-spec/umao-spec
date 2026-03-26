@@ -3,6 +3,14 @@
   "$id": "https://umao-spec.org/schemas/primitive-contracts.schema.json",
   "title": "UMAO Primitive Contracts",
   "description": "JSON Schema for UMAO Coordination Function Block canonical input/output envelope shapes. Each $def defines the normative contract for a specific primitive's input or output as specified in the UMAO Core Specification (umao-1.0). These shapes are referenced by primitive implementations, transport adapters, and conformance test tooling.",
+  "oneOf": [
+    { "$ref": "#/$defs/SelectOutput" },
+    { "$ref": "#/$defs/DelegateInput" },
+    { "$ref": "#/$defs/DelegateOutput" },
+    { "$ref": "#/$defs/AggregateOutput" },
+    { "$ref": "#/$defs/MonitorOutput" },
+    { "$ref": "#/$defs/FlowControlOutput" }
+  ],
   "$defs": {
     "SelectOutput": {
       "title": "SelectOutput",
@@ -94,6 +102,7 @@
       "title": "MonitorOutput",
       "description": "Output envelope produced by a Monitor CFB node. Contains either null (no anomaly detected) or a structured anomaly event.",
       "type": "object",
+      "required": ["anomaly_event"],
       "additionalProperties": true,
       "properties": {
         "anomaly_event": {

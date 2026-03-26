@@ -32,6 +32,7 @@
   ],
   "meta": {
     "spec_version": "umao-1.0",
+    "sealed": true,
     "created_by": "llm-planner"
   }
 }
