@@ -28,7 +28,7 @@ jobs:
           check-jsonschema --schemafile schemas/primitive-contracts.schema.json \
             examples/graph-patch.json
 
-      - name: Validate CloudEvents envelope example
+      - name: Validate CloudEvents envelope contains required UMAO extension attributes
         run: |
           check-jsonschema --schemafile schemas/cloudevents-extension.json \
             examples/cloudevents-envelope.json

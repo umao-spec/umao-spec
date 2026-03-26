@@ -47,5 +47,6 @@
     }
   },
   "required": ["coordinationid", "runid"],
-  "additionalProperties": false
+  "additionalProperties": true,
+  "$comment": "additionalProperties is true because this schema documents only the UMAO extension attributes. Validators applying this schema to a full CloudEvents envelope object will see the mandatory CloudEvents fields (specversion, id, source, type, time, etc.) as additional properties, which is correct and expected."
 }
