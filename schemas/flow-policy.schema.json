@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umao-spec.org/schemas/flow-policy.schema.json",
+  "title": "UMAO FlowPolicySpec",
+  "description": "JSON Schema for UMAO FlowPolicySpec — the declarative anomaly routing rules stored in a FlowControl node's traits[\"rules\"] field. A FlowPolicySpec defines how the FlowControl primitive routes execution based on detected anomalies, input requirements, and default conditions. Evaluated at runtime by the FlowControl primitive against the MonitorOutput from upstream Monitor nodes.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "input_required": {
+      "type": "string",
+      "description": "Action to take when the coordination session enters the 'Paused' (input-required) state. If not specified, the FlowControl node defers to the execution runtime's default input-required behavior.",
+      "enum": ["escalate", "forward", "loop", "branch"]
+    },
+    "anomaly_policies": {
+      "type": "array",
+      "description": "Ordered list of anomaly routing rules. Rules are evaluated in array order; the first matching rule wins. If no rule matches, the 'default_anomaly_action' applies.",
+      "items": {
+        "$ref": "#/$defs/AnomalyPolicy"
+      }
+    },
+    "default_anomaly_action": {
+      "type": "string",
+      "description": "Fallback action to take when an anomaly is detected but no anomaly_policies entry matches. If not specified, the FlowControl node's implementation MUST emit a 'forward' action to avoid silent stalls.",
+      "enum": ["forward", "loop", "branch", "escalate"]
+    },
+    "no_anomaly_action": {
+      "type": "string",
+      "description": "Action to take when no anomaly is detected (MonitorOutput.anomaly_event is null). Typically 'forward'. If not specified, implementations SHOULD default to 'forward'.",
+      "enum": ["forward", "loop", "branch", "escalate"]
+    }
+  },
+  "$defs": {
+    "AnomalyPolicy": {
+      "title": "AnomalyPolicy",
+      "description": "A single anomaly routing rule. Evaluated against a detected AnomalyEvent; the rule fires when all specified match criteria are satisfied.",
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/AnomalyMatch"
+        },
+        "action": {
+          "type": "string",
+          "description": "The coordination action to emit when this policy rule matches.",
+          "enum": ["forward", "loop", "branch", "escalate"]
+        },
+        "target": {
+          "type": "string",
+          "description": "Optional target node fb_id for 'branch' or 'loop' actions. Refers to a node in the same Graph IR by its fb_id.",
+          "minLength": 1
+        },
+        "max_loops": {
+          "type": "integer",
+          "description": "For 'loop' actions: maximum number of loop iterations this policy permits. Implementations MUST enforce this limit and transition to 'escalate' or 'failed' if exceeded.",
+          "minimum": 1
+        },
+        "reason_template": {
+          "type": "string",
+          "description": "Optional template string for the CoordAction.reason field when this policy fires. May reference anomaly fields via placeholder syntax (implementation-defined). If not provided, implementations SHOULD generate a reason from the match criteria."
+        }
+      }
+    },
+    "AnomalyMatch": {
+      "title": "AnomalyMatch",
+      "description": "Match criteria for an AnomalyPolicy. All specified fields must match for the policy to fire. Fields not specified are treated as wildcards (match any value). An empty match object matches all anomalies.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Exact match on AnomalyEvent.kind. If specified, the anomaly kind must equal this string exactly.",
+          "minLength": 1
+        },
+        "kind_prefix": {
+          "type": "string",
+          "description": "Prefix match on AnomalyEvent.kind. If specified, the anomaly kind must start with this prefix (e.g., 'latency.' matches 'latency.spike' and 'latency.timeout'). Cannot be used together with 'kind' in the same match object.",
+          "minLength": 1
+        },
+        "severity_gte": {
+          "type": "string",
+          "description": "Minimum severity threshold (inclusive). Severity ordering: low < medium < high < critical. The policy matches if the anomaly severity is equal to or higher than this value.",
+          "enum": ["low", "medium", "high", "critical"]
+        },
+        "confidence_gte": {
+          "type": "number",
+          "description": "Minimum confidence threshold (inclusive). The policy matches if AnomalyEvent.confidence >= this value.",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "topic": {
+          "type": "string",
+          "description": "Exact match on AnomalyEvent.topic. If specified, the anomaly topic must equal this string exactly.",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

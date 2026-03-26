@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umao.org/schemas/cloudevents-extension.json",
+  "title": "UMAO CloudEvents Extension Attributes",
+  "description": "JSON Schema for the UMAO-specific CloudEvents extension attributes that accompany the mandatory CloudEvents fields on all UMAO coordination events.",
+  "type": "object",
+  "properties": {
+    "coordinationid": {
+      "type": "string",
+      "description": "Stable identifier for the coordination session. All events within a single coordination run share the same coordinationid. Maps to the graph_id of the executing Graph IR document.",
+      "minLength": 1
+    },
+    "runid": {
+      "type": "string",
+      "description": "Identifier for this specific execution run of a coordination session. A single coordination session (coordinationid) may be executed multiple times (e.g. retries, replays); each execution has a distinct runid.",
+      "minLength": 1
+    },
+    "leaderepoch": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonically increasing epoch counter for the coordination runtime leader. Incremented on leader election or failover. Consumers can use this to detect split-brain scenarios and discard stale events."
+    },
+    "sequenceno": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonically increasing sequence number within a single (coordinationid, runid, leaderepoch) triple. Enables consumers to detect gaps in the event stream and reconstruct total ordering."
+    },
+    "causationid": {
+      "type": "string",
+      "description": "The id of the CloudEvent that directly caused this event to be emitted. Used to reconstruct causal chains in the event log (e.g., which anomaly_event caused a given flowcontrol.evaluated event).",
+      "minLength": 1
+    },
+    "correlationid": {
+      "type": "string",
+      "description": "An application-level correlation identifier propagated from the initiating request (e.g., an external task ID or trace ID). Allows correlation between UMAO coordination events and events in external systems.",
+      "minLength": 1
+    },
+    "sourcepod": {
+      "type": "string",
+      "description": "Kubernetes pod name of the coordination runtime instance that emitted this event. Useful for debugging multi-replica deployments and correlating events with pod-level logs.",
+      "minLength": 1
+    },
+    "graphversion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The version field of the Graph IR document being executed at the time this event was emitted. Incremented each time a hot-patch operation successfully mutates the normalized graph."
+    }
+  },
+  "required": ["coordinationid", "runid"],
+  "additionalProperties": false
+}

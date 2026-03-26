@@ -1,0 +1,51 @@
+name: Validate Examples
+
+on: [push, pull_request]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install check-jsonschema
+
+      - name: Validate Graph IR examples
+        run: |
+          check-jsonschema --schemafile schemas/graph-ir.schema.json \
+            examples/sequential-pipeline.json \
+            examples/fan-out-fan-in.json \
+            examples/monitored-workflow.json \
+            conformance/fixtures/valid-graphs/minimal.json \
+            conformance/fixtures/valid-graphs/normalized-with-anchors.json
+
+      - name: Validate FlowControl output (graph-patch example uses primitive-contracts schema)
+        run: |
+          check-jsonschema --schemafile schemas/primitive-contracts.schema.json \
+            examples/graph-patch.json
+
+      - name: Validate CloudEvents envelope example
+        run: |
+          check-jsonschema --schemafile schemas/cloudevents-extension.json \
+            examples/cloudevents-envelope.json
+
+      - name: Reject invalid graphs
+        run: |
+          failed=0
+          for f in conformance/fixtures/invalid-graphs/*.json; do
+            if check-jsonschema --schemafile schemas/graph-ir.schema.json "$f" 2>/dev/null; then
+              echo "FAIL: $f should have been rejected"
+              failed=1
+            else
+              echo "PASS (correctly rejected): $f"
+            fi
+          done
+          if [ "$failed" -eq 1 ]; then
+            echo "One or more invalid graphs were incorrectly accepted."
+            exit 1
+          fi
+          echo "All invalid graphs correctly rejected."

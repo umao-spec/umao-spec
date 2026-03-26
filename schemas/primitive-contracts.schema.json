@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umao-spec.org/schemas/primitive-contracts.schema.json",
+  "title": "UMAO Primitive Contracts",
+  "description": "JSON Schema for UMAO Coordination Function Block canonical input/output envelope shapes. Each $def defines the normative contract for a specific primitive's input or output as specified in the UMAO Core Specification (umao-1.0). These shapes are referenced by primitive implementations, transport adapters, and conformance test tooling.",
+  "$defs": {
+    "SelectOutput": {
+      "title": "SelectOutput",
+      "description": "Output envelope produced by a Select CFB node. Contains the set of agents selected from the candidate pool for downstream Delegate nodes.",
+      "type": "object",
+      "required": ["selected_agents"],
+      "additionalProperties": true,
+      "properties": {
+        "selected_agents": {
+          "type": "array",
+          "description": "Ordered array of agent identifiers chosen by the Select primitive. Each entry is a stable agent identifier (e.g., URI, registry key, or DNS name) that a Delegate node can use as target_agent. Must contain at least one entry.",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "DelegateInput": {
+      "title": "DelegateInput",
+      "description": "Input envelope consumed by a Delegate CFB node. Contains the agents to delegate to, the task specification, and optional delegation context.",
+      "type": "object",
+      "required": ["selected_agents", "task_spec"],
+      "additionalProperties": true,
+      "properties": {
+        "selected_agents": {
+          "type": "array",
+          "description": "Array of agent identifiers to which this Delegate node will issue tasks. Typically sourced from the SelectOutput of an upstream Select node.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "task_spec": {
+          "type": "string",
+          "description": "The task specification string passed to each target agent. May be a natural language instruction, a structured command, or a template-expanded prompt, depending on the deployment context.",
+          "minLength": 1
+        },
+        "delegation_context": {
+          "$ref": "#/$defs/DelegationContext"
+        }
+      }
+    },
+    "DelegateOutput": {
+      "title": "DelegateOutput",
+      "description": "Output envelope produced by a Delegate CFB node after all target agents have responded or timed out.",
+      "type": "object",
+      "required": ["task_results"],
+      "additionalProperties": true,
+      "properties": {
+        "task_results": {
+          "type": "array",
+          "description": "Array of result objects from each delegated agent. Each object contains the agent response, status, and any metadata returned by the Transport Adapter. Schema of individual result objects is not further constrained by this specification to allow for agent-specific response shapes.",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "AggregateOutput": {
+      "title": "AggregateOutput",
+      "description": "Output envelope produced by an Aggregate CFB node. Contains the merged result from multiple upstream outputs.",
+      "type": "object",
+      "required": ["aggregate_result"],
+      "additionalProperties": true,
+      "properties": {
+        "aggregate_result": {
+          "type": "object",
+          "description": "The aggregated result object.",
+          "required": ["outputs", "strategy"],
+          "additionalProperties": true,
+          "properties": {
+            "outputs": {
+              "type": "array",
+              "description": "Array of individual primitive outputs that were aggregated. Preserves the raw inputs to the aggregation for downstream traceability.",
+              "items": {}
+            },
+            "strategy": {
+              "type": "string",
+              "description": "The aggregation strategy applied. Free-form string; examples include 'merge', 'first', 'vote', 'concatenate'. The set of valid strategies is deployment-defined.",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "MonitorOutput": {
+      "title": "MonitorOutput",
+      "description": "Output envelope produced by a Monitor CFB node. Contains either null (no anomaly detected) or a structured anomaly event.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "anomaly_event": {
+          "description": "The detected anomaly, or null if no anomaly was detected during this Monitor evaluation cycle.",
+          "oneOf": [
+            {
+              "type": "null",
+              "description": "No anomaly detected."
+            },
+            {
+              "$ref": "#/$defs/AnomalyEvent"
+            }
+          ]
+        }
+      }
+    },
+    "AnomalyEvent": {
+      "title": "AnomalyEvent",
+      "description": "Structured anomaly detected by a Monitor CFB node.",
+      "type": "object",
+      "required": ["kind", "severity", "confidence", "topic", "signals", "ts"],
+      "additionalProperties": true,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Anomaly kind identifier. Dot-separated namespaced string, e.g. 'latency.spike' or 'quality.degradation'.",
+          "minLength": 1
+        },
+        "severity": {
+          "type": "string",
+          "description": "Severity level of the anomaly.",
+          "enum": ["low", "medium", "high", "critical"]
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Confidence score in the range [0.0, 1.0]. Higher values indicate greater certainty that an anomaly has occurred.",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "topic": {
+          "type": "string",
+          "description": "The coordination topic or data domain the anomaly pertains to.",
+          "minLength": 1
+        },
+        "signals": {
+          "type": "array",
+          "description": "Array of signal descriptor strings that contributed to this anomaly detection.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO 8601 timestamp at which the anomaly was detected.",
+          "format": "date-time"
+        }
+      }
+    },
+    "FlowControlOutput": {
+      "title": "FlowControlOutput",
+      "description": "Output envelope produced by a FlowControl CFB node. Contains the next coordination action to be taken by the execution runtime.",
+      "type": "object",
+      "required": ["next_coord_action"],
+      "additionalProperties": true,
+      "properties": {
+        "next_coord_action": {
+          "$ref": "#/$defs/CoordAction"
+        }
+      }
+    },
+    "CoordAction": {
+      "title": "CoordAction",
+      "description": "A declarative coordination action directive produced by a FlowControl node.",
+      "type": "object",
+      "required": ["action", "reason"],
+      "additionalProperties": true,
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "The coordination action to perform. 'forward' passes output to the next node; 'loop' re-executes a prior node or subgraph; 'branch' activates an alternate path; 'escalate' surfaces the issue to a human or supervisory agent; 'patch' applies a hot-patch operation to the graph.",
+          "enum": ["forward", "loop", "branch", "escalate", "patch"]
+        },
+        "target": {
+          "type": "string",
+          "description": "Optional target node fb_id or path identifier for 'branch', 'loop', or 'patch' actions."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Human-readable explanation for why this coordination action was selected. REQUIRED for all actions to support auditability.",
+          "minLength": 1
+        },
+        "max_loops": {
+          "type": "integer",
+          "description": "For 'loop' actions: maximum number of loop iterations permitted. Implementations MUST NOT exceed this value.",
+          "minimum": 1
+        },
+        "ops": {
+          "type": "array",
+          "description": "For 'patch' actions: array of hot-patch operations to apply to the graph. Schema of individual patch operations is defined in spec/umao-graph-ir.md.",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "DelegationContext": {
+      "title": "DelegationContext",
+      "description": "Optional context object attached to a DelegateInput envelope. Provides the target agent with additional framing for the delegated task.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "The role the target agent should adopt when executing the task (e.g., 'reviewer', 'summarizer', 'critic')."
+        },
+        "strategy": {
+          "type": "string",
+          "description": "The execution strategy the agent should apply (e.g., 'chain-of-thought', 'step-by-step', 'concise')."
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Arbitrary key-value metadata passed through to the target agent. Schema is unconstrained to allow for agent-specific extension.",
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}

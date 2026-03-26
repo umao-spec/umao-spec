@@ -1,0 +1,21 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440032",
+  "version": 1,
+  "nodes": [
+    {
+      "fb_id": "ROUTER_NODE",
+      "cfb_type": "Router",
+      "ports": {
+        "inputs": ["task_spec"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.05, "timeout_ms": 10000},
+      "traits": {"routing_strategy": "round-robin"}
+    }
+  ],
+  "edges": [],
+  "meta": {
+    "spec_version": "umao-1.0",
+    "created_by": "test-harness"
+  }
+}

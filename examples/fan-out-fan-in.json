@@ -1,0 +1,73 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440002",
+  "version": 1,
+  "nodes": [
+    {
+      "fb_id": "DELEGATE_MASTER",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.05, "timeout_ms": 15000},
+      "traits": {"target_agent": "coordinator-agent", "role": "coordinator"}
+    },
+    {
+      "fb_id": "DELEGATE_WORKER_A",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.15, "timeout_ms": 45000},
+      "traits": {"target_agent": "worker-agent-a", "role": "domain-expert-a"}
+    },
+    {
+      "fb_id": "DELEGATE_WORKER_B",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.15, "timeout_ms": 45000},
+      "traits": {"target_agent": "worker-agent-b", "role": "domain-expert-b"}
+    },
+    {
+      "fb_id": "AGGREGATE_RESULTS",
+      "cfb_type": "Aggregate",
+      "ports": {
+        "inputs": ["task_results_a", "task_results_b", "aggregation_strategy"],
+        "outputs": ["aggregated_output", "aggregation_meta"]
+      },
+      "guard": {"timeout_ms": 60000},
+      "traits": {"strategy": "collect_only", "min_responses": "2"}
+    }
+  ],
+  "edges": [
+    {
+      "from": {"fb_id": "DELEGATE_MASTER", "port": "task_results"},
+      "to": {"fb_id": "DELEGATE_WORKER_A", "port": "task_spec"},
+      "kind": "parallel"
+    },
+    {
+      "from": {"fb_id": "DELEGATE_MASTER", "port": "task_results"},
+      "to": {"fb_id": "DELEGATE_WORKER_B", "port": "task_spec"},
+      "kind": "parallel"
+    },
+    {
+      "from": {"fb_id": "DELEGATE_WORKER_A", "port": "task_results"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_a"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "DELEGATE_WORKER_B", "port": "task_results"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_b"},
+      "kind": "depends_on"
+    }
+  ],
+  "meta": {
+    "spec_version": "umao-1.0",
+    "created_by": "llm-planner",
+    "normalized": true
+  }
+}

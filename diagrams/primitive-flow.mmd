@@ -1,0 +1,6 @@
+flowchart LR
+    S[Select] --> D1[Delegate]
+    D1 --> A[Aggregate]
+    A --> D2[Delegate\nSynthesizer]
+    M([Monitor\nanchor]) -.->|observes| D1
+    FC([FlowControl\nanchor]) -.->|routes| A

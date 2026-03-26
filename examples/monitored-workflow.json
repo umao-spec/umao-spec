@@ -1,0 +1,70 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440003",
+  "version": 1,
+  "nodes": [
+    {
+      "fb_id": "DELEGATE_RESEARCH",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.12, "timeout_ms": 30000},
+      "traits": {"target_agent": "research-agent", "role": "researcher"}
+    },
+    {
+      "fb_id": "DELEGATE_SYNTHESIS",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "synthesis-agent", "role": "synthesizer"}
+    },
+    {
+      "fb_id": "ANCHOR_MONITOR",
+      "cfb_type": "Monitor",
+      "ports": {
+        "inputs": ["observations", "coordination_state"],
+        "outputs": ["anomaly_event"]
+      },
+      "guard": {"timeout_ms": 120000},
+      "traits": {
+        "anchor": "true",
+        "observe_nodes": "[\"DELEGATE_RESEARCH\",\"DELEGATE_SYNTHESIS\"]",
+        "anomaly_threshold_budget_usd": "0.20",
+        "anomaly_threshold_latency_ms": "25000"
+      }
+    },
+    {
+      "fb_id": "ANCHOR_FLOW_CONTROL",
+      "cfb_type": "FlowControl",
+      "ports": {
+        "inputs": ["anomaly_event", "aggregate_result", "coordination_state"],
+        "outputs": ["next_coord_action"]
+      },
+      "guard": {"timeout_ms": 5000},
+      "traits": {
+        "anchor": "true",
+        "rules": "{\"input_required\":\"escalate\",\"anomaly_policies\":[{\"match\":{\"severity_gte\":\"high\"},\"action\":\"loop\",\"target\":\"DELEGATE_RESEARCH\",\"max_loops\":2,\"reason_template\":\"Anomaly detected: {kind}\"}],\"default_anomaly_action\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {"fb_id": "DELEGATE_RESEARCH", "port": "task_results"},
+      "to": {"fb_id": "DELEGATE_SYNTHESIS", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "ANCHOR_MONITOR", "port": "anomaly_event"},
+      "to": {"fb_id": "ANCHOR_FLOW_CONTROL", "port": "anomaly_event"},
+      "kind": "depends_on"
+    }
+  ],
+  "meta": {
+    "spec_version": "umao-1.0",
+    "created_by": "normalization-layer"
+  }
+}

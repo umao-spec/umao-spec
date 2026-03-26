@@ -1,0 +1,37 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440001",
+  "version": 1,
+  "nodes": [
+    {
+      "fb_id": "DELEGATE_RESEARCH",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "research-agent", "role": "researcher"}
+    },
+    {
+      "fb_id": "DELEGATE_SYNTHESIS",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "synthesis-agent", "role": "synthesizer"}
+    }
+  ],
+  "edges": [
+    {
+      "from": {"fb_id": "DELEGATE_RESEARCH", "port": "task_results"},
+      "to": {"fb_id": "DELEGATE_SYNTHESIS", "port": "task_spec"},
+      "kind": "depends_on"
+    }
+  ],
+  "meta": {
+    "spec_version": "umao-1.0",
+    "created_by": "llm-planner"
+  }
+}

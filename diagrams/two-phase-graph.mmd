@@ -1,0 +1,5 @@
+flowchart TD
+    P[Planner LLM] -->|raw planner graph\nDelegate nodes only| RG[Raw Graph]
+    RG --> N[Normalization Layer]
+    N -->|injects Monitor/FlowControl anchors\nverifies Delegate bindings| NG[Normalized Graph]
+    NG --> E[Executor/Orchestrator]

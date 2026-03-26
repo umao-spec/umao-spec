@@ -1,0 +1,11 @@
+flowchart TD
+    App[Application Layer\nGoals & Tasks]
+    UMAO[UMAO Coordination Layer\nPrimitives + Graph IR]
+    A2A[A2A Protocol Layer\nTask/Message/AgentCard]
+    MCP[MCP Tool Layer\nTool/Resource]
+    Transport[Transport Layer\nHTTP/SSE/JSON-RPC]
+
+    App --> UMAO
+    UMAO --> A2A
+    A2A --> Transport
+    MCP --> Transport

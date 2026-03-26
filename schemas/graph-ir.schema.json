@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umao-spec.org/schemas/graph-ir.schema.json",
+  "title": "UMAO Graph IR",
+  "description": "JSON Schema for UMAO Graph Intermediate Representation documents (umao-1.0). A Graph IR document encodes a coordination topology as a directed graph of Coordination Function Block nodes and typed edges. NOTE: JSON Schema uniqueItems checks whole objects; fb_id uniqueness across nodes is REQUIRED by UMAO conformance even though this schema cannot enforce it as a cross-item constraint. Implementations MUST validate fb_id uniqueness independently.",
+  "type": "object",
+  "required": ["graph_id", "version", "nodes", "edges", "meta"],
+  "additionalProperties": false,
+  "properties": {
+    "graph_id": {
+      "type": "string",
+      "description": "Unique identifier for this Graph IR document.",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "description": "Monotonically increasing version counter for this graph. Starts at 0 for a newly created graph and MUST be incremented on each hot-patch operation.",
+      "minimum": 0
+    },
+    "nodes": {
+      "type": "array",
+      "description": "Ordered array of Coordination Function Block nodes. Must contain at least one node. The fb_id of each node MUST be unique within this array.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "description": "Array of typed directed edges connecting node ports.",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      }
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    }
+  },
+  "$defs": {
+    "Meta": {
+      "type": "object",
+      "description": "Graph-level metadata. spec_version MUST be present and MUST equal 'umao-1.0'.",
+      "required": ["spec_version"],
+      "additionalProperties": true,
+      "properties": {
+        "spec_version": {
+          "type": "string",
+          "description": "On-wire UMAO specification version marker. MUST be 'umao-1.0' for documents conforming to this version of the specification.",
+          "enum": ["umao-1.0"]
+        },
+        "created_by": {
+          "type": "string",
+          "description": "Identifier of the entity (planner, user, system) that created this graph. Free-form string.",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional human-readable description of the graph's coordination purpose."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Optional array of string tags for categorization and discovery.",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Node": {
+      "type": "object",
+      "description": "A Coordination Function Block node. Each node represents one primitive in the coordination topology.",
+      "required": ["fb_id", "cfb_type", "ports", "guard", "traits"],
+      "additionalProperties": false,
+      "properties": {
+        "fb_id": {
+          "type": "string",
+          "description": "Unique identifier for this node within the graph. MUST be unique across all nodes in the graph.",
+          "minLength": 1
+        },
+        "cfb_type": {
+          "type": "string",
+          "description": "The coordination function block type. Determines which primitive contract applies.",
+          "enum": ["Select", "Delegate", "Aggregate", "Monitor", "FlowControl"]
+        },
+        "ports": {
+          "$ref": "#/$defs/Ports"
+        },
+        "guard": {
+          "$ref": "#/$defs/Guard"
+        },
+        "traits": {
+          "$ref": "#/$defs/Traits"
+        }
+      }
+    },
+    "Ports": {
+      "type": "object",
+      "description": "Named input and output port declarations for a node. Port names are referenced by edges.",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "description": "Array of named input port identifiers.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": []
+        },
+        "outputs": {
+          "type": "array",
+          "description": "Array of named output port identifiers.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": []
+        }
+      }
+    },
+    "Guard": {
+      "type": "object",
+      "description": "Execution guard conditions for a node. Guards constrain resource usage and execution time.",
+      "additionalProperties": false,
+      "properties": {
+        "retry": {
+          "type": "integer",
+          "description": "Maximum number of retry attempts on transient failure. Inclusive range [1, 10].",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "budget_usd": {
+          "type": "number",
+          "description": "Maximum USD budget for this node's execution (e.g., LLM token cost). Inclusive range [0.001, 1.0].",
+          "minimum": 0.001,
+          "maximum": 1.0
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "description": "Maximum execution time in milliseconds. Inclusive range [1000, 300000].",
+          "minimum": 1000,
+          "maximum": 300000
+        }
+      }
+    },
+    "Traits": {
+      "type": "object",
+      "description": "Primitive-specific configuration key-value pairs. All values are strings. Semantics are defined per cfb_type in the UMAO Core Specification.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "Edge": {
+      "type": "object",
+      "description": "A typed directed edge from one node port to another.",
+      "required": ["from", "to", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/PortRef"
+        },
+        "to": {
+          "$ref": "#/$defs/PortRef"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Edge semantic type. 'depends_on' indicates sequential data dependency; 'parallel' indicates concurrent execution without data dependency; 'fallback' indicates the target node activates only when the source node fails.",
+          "enum": ["depends_on", "parallel", "fallback"]
+        },
+        "latency_budget_ms": {
+          "type": "integer",
+          "description": "Optional maximum permitted latency in milliseconds for data flow across this edge.",
+          "minimum": 0
+        }
+      }
+    },
+    "PortRef": {
+      "type": "object",
+      "description": "Reference to a specific port on a node.",
+      "required": ["fb_id", "port"],
+      "additionalProperties": false,
+      "properties": {
+        "fb_id": {
+          "type": "string",
+          "description": "The fb_id of the node that owns this port.",
+          "minLength": 1
+        },
+        "port": {
+          "type": "string",
+          "description": "The port name on the referenced node.",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

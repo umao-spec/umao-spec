@@ -1,0 +1,21 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440031",
+  "version": 1,
+  "nodes": [
+    {
+      "fb_id": "DELEGATE_TASK",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.05, "timeout_ms": 10000},
+      "traits": {"target_agent": "task-agent", "role": "executor"}
+    }
+  ],
+  "edges": [],
+  "meta": {
+    "spec_version": "umao-v2",
+    "created_by": "test-harness"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "specversion": "1.0",
+  "id": "550e8400-e29b-41d4-a716-446655440010",
+  "source": "urn:umao:coordination-runtime:sse",
+  "type": "org.umao.coordination.node.completed",
+  "time": "2026-03-26T10:00:00Z",
+  "datacontenttype": "application/json",
+  "subject": "DELEGATE_RESEARCH",
+  "coordinationid": "coord-abc123",
+  "runid": "run-xyz456",
+  "leaderepoch": 0,
+  "sequenceno": 14,
+  "sourcepod": "coordination-runtime-0",
+  "graphversion": 1,
+  "data": {
+    "NodeCompleted": {
+      "fb_id": "DELEGATE_RESEARCH",
+      "cfb_type": "Delegate",
+      "output": {
+        "task_results": [{"agent": "research-agent", "result": "findings summary"}]
+      },
+      "duration_ms": 1250,
+      "budget_used": 0.04
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "next_coord_action": {
+    "action": "patch",
+    "reason": "quality plateau — injecting specialist",
+    "ops": [
+      {
+        "AddNode": {
+          "node": {
+            "fb_id": "DELEGATE_SPECIALIST",
+            "cfb_type": "Delegate",
+            "ports": {
+              "inputs": ["selected_agents", "task_spec", "delegation_context"],
+              "outputs": ["task_results"]
+            },
+            "guard": {"retry": 1, "budget_usd": 0.20, "timeout_ms": 60000},
+            "traits": {
+              "target_agent": "specialist-agent",
+              "role": "domain-specialist",
+              "injected_by": "flow-control-patch"
+            }
+          }
+        }
+      },
+      {
+        "AddEdge": {
+          "edge": {
+            "from": {"fb_id": "DELEGATE_RESEARCH", "port": "task_results"},
+            "to": {"fb_id": "DELEGATE_SPECIALIST", "port": "task_spec"},
+            "kind": "depends_on"
+          }
+        }
+      },
+      {
+        "AddEdge": {
+          "edge": {
+            "from": {"fb_id": "DELEGATE_SPECIALIST", "port": "task_results"},
+            "to": {"fb_id": "DELEGATE_SYNTHESIS", "port": "delegation_context"},
+            "kind": "depends_on"
+          }
+        }
+      }
+    ]
+  }
+}
