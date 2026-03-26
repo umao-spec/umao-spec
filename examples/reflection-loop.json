@@ -1,0 +1,88 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440010",
+  "version": 0,
+  "nodes": [
+    {
+      "fb_id": "DELEGATE_GENERATOR",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "generator-agent", "role": "generator"}
+    },
+    {
+      "fb_id": "DELEGATE_CRITIC",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.05, "timeout_ms": 15000},
+      "traits": {"target_agent": "critic-agent", "role": "critic"}
+    },
+    {
+      "fb_id": "SELECT_QUALITY_GATE",
+      "cfb_type": "Select",
+      "ports": {
+        "inputs": ["task_spec"],
+        "outputs": ["selected_agents"]
+      },
+      "guard": {"timeout_ms": 5000},
+      "traits": {}
+    },
+    {
+      "fb_id": "FLOW_CONTROL_LOOP",
+      "cfb_type": "FlowControl",
+      "ports": {
+        "inputs": ["anomaly_event", "aggregate_result", "coordination_state"],
+        "outputs": ["next_coord_action"]
+      },
+      "guard": {"timeout_ms": 5000},
+      "traits": {"allow_cycles": "true", "max_iterations": "3"}
+    },
+    {
+      "fb_id": "DELEGATE_FINALIZE",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.05, "timeout_ms": 15000},
+      "traits": {"target_agent": "finalizer-agent", "role": "finalizer"}
+    }
+  ],
+  "edges": [
+    {
+      "from": {"fb_id": "DELEGATE_GENERATOR", "port": "task_results"},
+      "to": {"fb_id": "DELEGATE_CRITIC", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "DELEGATE_CRITIC", "port": "task_results"},
+      "to": {"fb_id": "SELECT_QUALITY_GATE", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "SELECT_QUALITY_GATE", "port": "selected_agents"},
+      "to": {"fb_id": "DELEGATE_FINALIZE", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "SELECT_QUALITY_GATE", "port": "selected_agents"},
+      "to": {"fb_id": "FLOW_CONTROL_LOOP", "port": "coordination_state"},
+      "kind": "fallback"
+    },
+    {
+      "from": {"fb_id": "FLOW_CONTROL_LOOP", "port": "next_coord_action"},
+      "to": {"fb_id": "DELEGATE_GENERATOR", "port": "task_spec"},
+      "kind": "depends_on"
+    }
+  ],
+  "meta": {
+    "spec_version": "umao-1.0",
+    "created_by": "design-patterns-primer",
+    "description": "Reflection loop: generator → critic → quality gate → loop or finalize"
+  }
+}

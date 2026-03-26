@@ -96,10 +96,18 @@ UMAO uses CloudEvents for all coordination state that crosses a runtime boundary
 
 ---
 
-## 6. Getting Started
+## 6. Design Patterns
+
+UMAO's six primitives can express every well-known multi-agent orchestration pattern through three structural motifs: **chains** (sequential Delegate nodes), **fan-out/fan-in** (FlowControl + parallel Delegates + Aggregate), and **loops with guards** (Select/Monitor + FlowControl cycles).
+
+For a complete walkthrough of nine patterns — Sequential Workflow, Concurrent Agents, Handoffs, Mixture of Agents, Reflection, Multi-Agent Debate, Group Chat, Code Execution, and Human-in-the-Loop — with Graph IR examples and Mermaid diagrams, see **[Design Patterns](design-patterns.md)**.
+
+---
+
+## 7. Getting Started
 
 - **Specification:** `spec/` — normative documents defining each primitive and the Graph IR
 - **Schemas:** `schemas/` — JSON Schema files for Graph IR and primitive contracts validation
 - **Examples:** `examples/` — complete, validated Graph IR examples for common patterns
 - **Conformance:** `conformance/` — test cases and fixtures for validating implementations
-- **Primer:** `primer/` — non-normative guides, architecture overview, and comparisons
+- **Primer:** `primer/` — non-normative guides, architecture overview, comparisons, and design patterns

@@ -1,0 +1,83 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440011",
+  "version": 0,
+  "nodes": [
+    {
+      "fb_id": "DELEGATE_TRIAGE",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.05, "timeout_ms": 15000},
+      "traits": {"target_agent": "triage-agent", "role": "triage"}
+    },
+    {
+      "fb_id": "SELECT_ROUTE",
+      "cfb_type": "Select",
+      "ports": {
+        "inputs": ["task_spec"],
+        "outputs": ["selected_agents"]
+      },
+      "guard": {"timeout_ms": 5000},
+      "traits": {}
+    },
+    {
+      "fb_id": "DELEGATE_BILLING",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "billing-agent", "role": "billing-specialist"}
+    },
+    {
+      "fb_id": "DELEGATE_TECH_SUPPORT",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "tech-support-agent", "role": "tech-support"}
+    },
+    {
+      "fb_id": "DELEGATE_GENERAL",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "general-support-agent", "role": "general-support"}
+    }
+  ],
+  "edges": [
+    {
+      "from": {"fb_id": "DELEGATE_TRIAGE", "port": "task_results"},
+      "to": {"fb_id": "SELECT_ROUTE", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "SELECT_ROUTE", "port": "selected_agents"},
+      "to": {"fb_id": "DELEGATE_BILLING", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "SELECT_ROUTE", "port": "selected_agents"},
+      "to": {"fb_id": "DELEGATE_TECH_SUPPORT", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "SELECT_ROUTE", "port": "selected_agents"},
+      "to": {"fb_id": "DELEGATE_GENERAL", "port": "task_spec"},
+      "kind": "depends_on"
+    }
+  ],
+  "meta": {
+    "spec_version": "umao-1.0",
+    "created_by": "design-patterns-primer",
+    "description": "Handoff pattern: triage agent classifies, Select routes to specialist"
+  }
+}

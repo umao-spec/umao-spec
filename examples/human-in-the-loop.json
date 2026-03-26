@@ -1,0 +1,104 @@
+{
+  "graph_id": "550e8400-e29b-41d4-a716-446655440013",
+  "version": 0,
+  "nodes": [
+    {
+      "fb_id": "DELEGATE_ANALYSIS_A",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "analysis-agent-a", "role": "analyst"}
+    },
+    {
+      "fb_id": "DELEGATE_ANALYSIS_B",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 2, "budget_usd": 0.10, "timeout_ms": 30000},
+      "traits": {"target_agent": "analysis-agent-b", "role": "analyst"}
+    },
+    {
+      "fb_id": "AGGREGATE_RESULTS",
+      "cfb_type": "Aggregate",
+      "ports": {
+        "inputs": ["task_results_a", "task_results_b"],
+        "outputs": ["aggregated_output", "aggregation_meta"]
+      },
+      "guard": {"timeout_ms": 60000},
+      "traits": {"strategy": "collect_only", "min_responses": "2"}
+    },
+    {
+      "fb_id": "ANCHOR_MONITOR",
+      "cfb_type": "Monitor",
+      "ports": {
+        "inputs": ["observations", "coordination_state"],
+        "outputs": ["anomaly_event"]
+      },
+      "guard": {"timeout_ms": 120000},
+      "traits": {
+        "anchor": "true",
+        "observe_nodes": "[\"DELEGATE_ANALYSIS_A\",\"DELEGATE_ANALYSIS_B\"]"
+      }
+    },
+    {
+      "fb_id": "ANCHOR_FLOW_CONTROL",
+      "cfb_type": "FlowControl",
+      "ports": {
+        "inputs": ["anomaly_event", "aggregate_result", "coordination_state"],
+        "outputs": ["next_coord_action"]
+      },
+      "guard": {"timeout_ms": 5000},
+      "traits": {
+        "anchor": "true",
+        "rules": "{\"input_required\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
+      }
+    },
+    {
+      "fb_id": "DELEGATE_PUBLISH",
+      "cfb_type": "Delegate",
+      "ports": {
+        "inputs": ["selected_agents", "task_spec", "delegation_context"],
+        "outputs": ["task_results"]
+      },
+      "guard": {"retry": 1, "budget_usd": 0.05, "timeout_ms": 15000},
+      "traits": {"target_agent": "publishing-service", "role": "publisher"}
+    }
+  ],
+  "edges": [
+    {
+      "from": {"fb_id": "DELEGATE_ANALYSIS_A", "port": "task_results"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_a"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "DELEGATE_ANALYSIS_B", "port": "task_results"},
+      "to": {"fb_id": "AGGREGATE_RESULTS", "port": "task_results_b"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "DELEGATE_ANALYSIS_A", "port": "task_results"},
+      "to": {"fb_id": "DELEGATE_ANALYSIS_B", "port": "task_spec"},
+      "kind": "parallel"
+    },
+    {
+      "from": {"fb_id": "AGGREGATE_RESULTS", "port": "aggregated_output"},
+      "to": {"fb_id": "DELEGATE_PUBLISH", "port": "task_spec"},
+      "kind": "depends_on"
+    },
+    {
+      "from": {"fb_id": "ANCHOR_MONITOR", "port": "anomaly_event"},
+      "to": {"fb_id": "ANCHOR_FLOW_CONTROL", "port": "anomaly_event"},
+      "kind": "depends_on"
+    }
+  ],
+  "meta": {
+    "spec_version": "umao-1.0",
+    "created_by": "design-patterns-primer",
+    "description": "Human-in-the-loop: parallel analysis with FlowControl escalate for human approval"
+  }
+}
