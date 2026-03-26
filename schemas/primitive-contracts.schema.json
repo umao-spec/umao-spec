@@ -83,7 +83,7 @@
             },
             "strategy": {
               "type": "string",
-              "description": "The aggregation strategy applied. Free-form string; examples include 'merge', 'first', 'vote', 'concatenate'. The set of valid strategies is deployment-defined.",
+              "description": "The aggregation strategy applied. Recognized values: 'collect_only' (gather all results without transformation), 'vote' (majority-consensus), 'llm_synthesize' (LLM-driven merging). Implementations MAY support additional strategies.",
               "minLength": 1
             }
           }

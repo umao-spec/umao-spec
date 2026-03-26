@@ -20,7 +20,7 @@ Feedback and contributions are welcome through the issue tracker and pull reques
 4. [Task Lifecycle Mapping](#4-task-lifecycle-mapping)
    - 4.1 [Coordination Session to A2A Task](#41-coordination-session-to-a2a-task)
    - 4.2 [UMAO Execution State to A2A TaskStatus](#42-umao-execution-state-to-a2a-taskstatus)
-   - 4.3 [External Control Signals](#43-external-control-signals)
+   - 4.3 [External Termination](#43-external-termination)
 5. [Delegate Primitive and A2A Communication](#5-delegate-primitive-and-a2a-communication)
    - 5.1 [Delegate-to-Task Correspondence](#51-delegate-to-task-correspondence)
    - 5.2 [Transport Adapter Separation](#52-transport-adapter-separation)
@@ -76,7 +76,7 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 
 **Delegate Node** — A CFB of type `Delegate`. Each Delegate node corresponds to a delegation operation directed at a target agent.
 
-**External Control Signal** — A signal delivered to the UMAO runtime from outside the coordination session (e.g., a human operator command) that can terminate, pause, or redirect execution. Defined normatively in `spec/umao-core.md`.
+**External Termination** — A signal delivered to the UMAO runtime from outside the coordination session (e.g., a human operator command) that can terminate execution. Handled via the coordinator's `ExecutionHooks` interface (implementation-defined). See `spec/umao-core.md` §7.3.
 
 **Graph IR** — The UMAO Graph Intermediate Representation. A JSON document encoding a coordination topology as a directed graph of CFB nodes and typed edges. Defined normatively in `spec/umao-graph-ir.md`.
 
@@ -100,7 +100,7 @@ UMAO coordination concepts align naturally with A2A protocol constructs. This al
 | Primitive I/O | A2A Message | UMAO primitive inputs and outputs are carried as A2A Message content |
 | Agent Capability Discovery | A2A AgentCard | UMAO agent pool population and Delegate target resolution use AgentCard |
 | Runtime Coordination Events | A2A SSE Streaming | `org.umao.coordination.*` CloudEvents map to A2A SSE data frames |
-| External Control Signal | A2A Task cancellation or metadata | Termination signals map to A2A `failed` or `canceled` status with UMAO metadata |
+| External Termination | A2A Task cancellation or metadata | Termination signals map to A2A `failed` or `canceled` status with UMAO metadata |
 
 This alignment means that an A2A-conformant agent runtime can host UMAO coordination sessions without introducing a separate transport layer. The UMAO coordination semantics extend A2A rather than conflicting with it.
 
@@ -125,14 +125,14 @@ The following mapping MUST be applied by an implementation conforming to this bi
 | `Running` | `working` | Active graph traversal in progress |
 | `Completed` | `completed` | All terminal nodes resolved without error |
 | `Failed` | `failed` | Unrecoverable error; see A2A Task `message` for detail |
-| `Terminated` | `failed` | External control signal; see Section 4.3 |
+| `Terminated` | `failed` | External termination; see Section 4.3 |
 | `Paused` | `input-required` | Execution suspended awaiting human or system input |
 
-Implementations MUST NOT map `Terminated` to `canceled` unless the originating External Control Signal was issued by the same client that owns the A2A Task. Termination by an external operator MUST be mapped to `failed` with the reason encoded in the task metadata.
+Implementations MUST NOT map `Terminated` to `canceled` unless the originating termination signal was issued by the same client that owns the A2A Task. Termination by an external operator MUST be mapped to `failed` with the reason encoded in the task metadata.
 
-### 4.3 External Control Signals
+### 4.3 External Termination
 
-When execution transitions to `Terminated` due to an External Control Signal:
+When execution transitions to `Terminated` due to an external termination signal:
 
 1. The A2A TaskStatus MUST be set to `failed`.
 2. The A2A Task `message` field SHOULD contain a human-readable description of the termination reason.
@@ -233,7 +233,7 @@ Additional intermediate events (e.g., `org.umao.coordination.anomaly.detected`) 
 A UMAO SSE stream is considered closed when the client receives either:
 
 - `org.umao.coordination.execution.complete` — Normal termination. The stream MUST close after this event is emitted.
-- `org.umao.coordination.execution.terminated` — Abnormal termination due to an External Control Signal, unrecoverable error, or budget exhaustion. The stream MUST close after this event is emitted.
+- `org.umao.coordination.execution.terminated` — Abnormal termination due to an external termination signal, unrecoverable error, or budget exhaustion. The stream MUST close after this event is emitted.
 
 After a terminal event, the runtime MUST NOT emit further SSE frames on the same stream. The A2A TaskStatus MUST be updated to `completed` or `failed` (respectively) before the stream connection is closed.
 
@@ -254,13 +254,13 @@ The following `org.umao.coordination.*` CloudEvents types are defined for use as
 | `org.umao.coordination.primitive.failed` | A CFB node fails | Error progress |
 | `org.umao.coordination.anomaly.detected` | Monitor primitive detects anomaly | Diagnostic |
 | `org.umao.coordination.execution.complete` | All terminal nodes resolved | Terminal |
-| `org.umao.coordination.execution.terminated` | External Control Signal received | Terminal |
+| `org.umao.coordination.execution.terminated` | External termination signal received | Terminal |
 
 The `specversion` attribute of all UMAO CloudEvents at runtime boundaries MUST be `"1.0"` (CloudEvents specification version). The `umao_spec_version` extension attribute MUST be `"umao-1.0"`.
 
 ### 8.2 Termination Event Requirements
 
-An implementation MUST emit `org.umao.coordination.execution.terminated` when execution ends due to an External Control Signal. This event is normatively REQUIRED (not optional) in the A2A binding when any of the following occur:
+An implementation MUST emit `org.umao.coordination.execution.terminated` when execution ends due to an external termination signal. This event is normatively REQUIRED (not optional) in the A2A binding when any of the following occur:
 
 - A human operator issues a stop/cancel command to the coordination runtime
 - The `budget_usd` guard on any node or the session-level budget is exhausted
@@ -281,11 +281,11 @@ The `org.umao.coordination.execution.terminated` CloudEvent MUST include:
 
 An implementation that claims conformance to the UMAO A2A Protocol Binding MUST:
 
-1. Implement the Task Lifecycle Mapping defined in Section 4, including the state table in Section 4.2 and the External Control Signal requirements in Section 4.3.
+1. Implement the Task Lifecycle Mapping defined in Section 4, including the state table in Section 4.2 and the external termination requirements in Section 4.3.
 2. Issue one A2A outbound task operation per Delegate CFB node during graph execution, as specified in Section 5.1.
 3. Enforce `guard.timeout_ms` as the A2A request timeout for each Delegate node, as specified in Section 5.1.
 4. Implement a Transport Adapter layer that is architecturally separate from primitive contract implementations, as required by Section 5.2.
-5. Emit `org.umao.coordination.execution.terminated` when execution ends due to an External Control Signal, as required by Section 8.2.
+5. Emit `org.umao.coordination.execution.terminated` when execution ends due to an external termination signal, as required by Section 8.2.
 6. Close the SSE stream after a terminal CloudEvent, as specified in Section 7.2.
 7. Set `A2A TaskStatus` to `failed` (not `canceled`) when execution is `Terminated` by an external operator, as specified in Section 4.3.
 

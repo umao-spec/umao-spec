@@ -6,6 +6,23 @@ The format follows the structure: Version — Date — Status — Summary.
 
 ---
 
+## 1.0.1 — 2026-03-26 — Draft
+
+Implementation alignment update. All changes are backward-compatible within `umao-1.0`.
+
+### Changes
+
+- **Select** (§3.1): Redefined as agent discovery/selection from registry. Branch routing moved to edge-level guard conditions (§5.3/§5.4). Aligns with reference implementation's `execute_select` + `EdgeKind::Conditional`.
+- **Aggregate** (§3.3): Strategies renamed to `collect_only` (default), `vote`, `llm_synthesize`. `wait_for` made OPTIONAL — readiness determined primarily by incoming `depends_on` edges.
+- **Monitor** (§3.4): Two monitoring modes defined — structural detectors (runtime anchors, always-on) and watch conditions (user-defined predicates). Aligns with reference implementation's `detect_signals` + planned watch DSL.
+- **FlowControl** (§3.5): FlowPolicySpec split into SchedulingPolicy (§3.5.1: concurrency, retry, join) and ReactionPolicy (§3.5.2: anomaly routing rules). Aligns with reference implementation's dual policy surfaces.
+- **External Control Signal** (§3.6): Demoted from dedicated primitive to composition pattern (Delegate `input_required` + FlowControl `escalate`). Primitive count: 6 → 5.
+- **Design Patterns** (`primer/design-patterns.md`): New document mapping 9 multi-agent patterns to UMAO primitives with Graph IR examples.
+- **Examples**: Added `reflection-loop.json`, `handoffs.json`, `mixture-of-agents.json`, `human-in-the-loop.json`.
+- **Conformance**: Updated requirement IDs for Select (CORE-008), Aggregate (CORE-009), HiL (CORE-011), and test cases.
+
+---
+
 ## 1.0 — 2026-03-26 — Draft
 
 Initial public release of the UMAO Specification.

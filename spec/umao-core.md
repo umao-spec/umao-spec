@@ -30,8 +30,9 @@ The key words defined in Section 2.1 apply throughout this document.
    - 3.3 [Aggregate](#33-aggregate)
    - 3.4 [Monitor](#34-monitor)
    - 3.5 [FlowControl](#35-flowcontrol)
-     - 3.5.1 [FlowPolicySpec](#351-flowpolicyspec)
-   - 3.6 [External Control Signal](#36-external-control-signal)
+     - 3.5.1 [SchedulingPolicy](#351-schedulingpolicy)
+     - 3.5.2 [ReactionPolicy](#352-reactionpolicy)
+   - 3.6 [Human-in-the-Loop and External Control (Composition Pattern)](#36-human-in-the-loop-and-external-control-composition-pattern)
 4. [Primitive Authoring Boundaries](#4-primitive-authoring-boundaries)
    - 4.1 [Two-Phase Graph Model](#41-two-phase-graph-model)
    - 4.2 [Planner Input Modes](#42-planner-input-modes)
@@ -66,7 +67,7 @@ The key words defined in Section 2.1 apply throughout this document.
 
 ## 1. Overview
 
-UMAO is a coordination model for multi-agent systems. It defines six primitive operations — **Select**, **Delegate**, **Aggregate**, **Monitor**, **FlowControl**, and **External Control Signal** — that together allow planners to compose agents into directed acyclic or cyclic coordination graphs.
+UMAO is a coordination model for multi-agent systems. It defines five primitive operations — **Select**, **Delegate**, **Aggregate**, **Monitor**, and **FlowControl** — that together allow planners to compose agents into directed acyclic or cyclic coordination graphs. Human-in-the-loop and external control patterns are achieved through composition of these primitives (see Section 3.6).
 
 The design philosophy of UMAO is grounded in three locked principles:
 
@@ -113,7 +114,7 @@ A unit of work within the Graph IR. Each node is assigned a primitive type and, 
 A directed dependency between two nodes in the Graph IR. Edges MAY carry guard conditions.
 
 **Primitive**
-One of the six normative operation types defined in Section 3: Select, Delegate, Aggregate, Monitor, FlowControl, or External Control Signal.
+One of the five normative operation types defined in Section 3: Select, Delegate, Aggregate, Monitor, or FlowControl.
 
 **Task**
 A discrete unit of work assigned to a single agent at a single node during execution. A task has a lifecycle: `pending → dispatched → running → (completed | failed | cancelled)`.
@@ -149,34 +150,36 @@ The required metadata field identifying the UMAO specification version this grap
 
 ## 3. Coordination Primitives (Normative)
 
-This section defines the normative contracts for each UMAO primitive. All coordination behavior in a UMAO graph MUST be expressible as a composition of these six primitives.
+This section defines the normative contracts for each UMAO primitive. All coordination behavior in a UMAO graph MUST be expressible as a composition of these five primitives.
 
 Implementations MUST NOT introduce additional primitive types. Custom behavior MUST be encoded as agent logic within an existing primitive, or expressed through composition of primitives within the graph.
 
 ### 3.1 Select
 
-**Purpose.** The Select primitive chooses exactly one downstream branch from a set of candidates at runtime, based on a condition evaluated against materialized state.
+**Purpose.** The Select primitive queries an agent registry or candidate pool and returns a set of agents matching specified capabilities or criteria. The selected agents are made available to downstream Delegate nodes.
 
 **Contract:**
 
-- A Select node MUST have at least two outgoing edges.
-- At runtime, the coordinator MUST evaluate the guard conditions on all outgoing edges of the Select node in the order in which they are declared in the Graph IR.
-- The coordinator MUST activate exactly one outgoing branch: the first edge whose guard condition evaluates to `true`.
-- If no guard condition evaluates to `true`, the coordinator MUST either activate a designated `default` edge (if one is declared) or terminate the graph with a `select_no_branch` error.
-- The coordinator MUST NOT activate more than one outgoing branch from a single Select node in a single evaluation.
-- A Select node MUST NOT have an agent binding. It is a structural primitive only.
+- A Select node MUST declare the selection criteria in its configuration (e.g., via `traits` in the CFB wire format or `input_mapping` in the normative format).
+- The coordinator MUST resolve the selection criteria against the available agent registry and produce a `selected_agents` output containing at least one agent identifier.
+- If no agents match the criteria, the coordinator MUST terminate the graph with a `select_no_match` error.
+- A Select node MUST NOT have an agent binding. It is a structural primitive that queries the registry, not an agent invocation.
+- The output of a Select node (`selected_agents`) MUST be an ordered array of agent identifiers that downstream Delegate nodes can reference.
 
-**JSON Example:**
+**Note on branch routing.** Data-driven branch routing (choosing one of N downstream paths based on a condition) is an **edge-level** concern in UMAO, not a Select concern. Branch routing is achieved via **guard conditions** on edges (Section 5.4) combined with **conditional edge evaluation** by the coordinator. Any node type may have guarded outgoing edges. See Section 5.3 for the `conditional` edge kind and Section 5.4 for the guard condition language.
+
+**JSON Example (CFB wire format):**
 
 ```json
 {
-  "id": "route-by-language",
-  "type": "select",
-  "edges": [
-    { "to": "node-spanish-handler", "guard": { "path": "$.input.language", "eq": "es" } },
-    { "to": "node-french-handler",  "guard": { "path": "$.input.language", "eq": "fr" } },
-    { "to": "node-default-handler", "guard": "default" }
-  ]
+  "fb_id": "SELECT_AGENTS",
+  "cfb_type": "Select",
+  "ports": {
+    "inputs": ["task_spec"],
+    "outputs": ["selected_agents"]
+  },
+  "guard": { "timeout_ms": 5000 },
+  "traits": { "required_capabilities": "summarization,analysis" }
 }
 ```
 
@@ -212,80 +215,102 @@ Implementations MUST NOT introduce additional primitive types. Custom behavior M
 
 ### 3.3 Aggregate
 
-**Purpose.** The Aggregate primitive waits for multiple upstream branches to complete and merges their results before activating downstream nodes.
+**Purpose.** The Aggregate primitive collects results from multiple upstream branches and combines them according to a declared strategy before activating downstream nodes.
 
 **Contract:**
 
-- An Aggregate node MUST declare the set of upstream node IDs it waits for, via the `wait_for` field.
-- The coordinator MUST NOT activate an Aggregate node until all nodes listed in `wait_for` have reached a terminal state (`completed` or `failed`).
-- If any upstream node in `wait_for` has reached `failed` and the Aggregate node's `fail_fast` policy is `true`, the coordinator MUST immediately mark the Aggregate node as `failed` and propagate the failure.
-- If `fail_fast` is `false` (or absent), the coordinator MUST wait for all nodes in `wait_for` to reach a terminal state before evaluating the aggregation strategy.
-- The coordinator MUST apply the declared aggregation strategy. Supported strategies are: `merge_all` (combine all result objects), `first_success` (use the first non-failed result), and `custom` (delegate merging to a named function or agent specified in the `strategy_ref` field).
-- An Aggregate node MUST NOT have an agent binding unless `custom` strategy is used.
+- An Aggregate node is activated when all upstream nodes connected to it via `depends_on` edges have reached a terminal state (`completed` or `failed`). The topology of incoming edges is the primary readiness mechanism.
+- An Aggregate node MAY additionally declare a `wait_for` field listing upstream node IDs. If present, `wait_for` MUST be consistent with the incoming edge topology. Implementations SHOULD validate this consistency at graph validation time.
+- If any upstream node has reached `failed` and the Aggregate node's `fail_fast` policy is `true`, the coordinator MUST immediately mark the Aggregate node as `failed` and propagate the failure.
+- If `fail_fast` is `false` (or absent), the coordinator MUST wait for all upstream nodes to reach a terminal state before evaluating the aggregation strategy.
+- The coordinator MUST apply the declared aggregation strategy. Recognized strategies are:
+  - `collect_only` — gather all upstream results into an array without transformation. This is the default strategy. The output preserves the raw inputs for downstream traceability.
+  - `vote` — apply a voting or majority-consensus algorithm over the upstream results. The voting mechanism is implementation-defined.
+  - `llm_synthesize` — delegate the merging to an LLM or agent that receives all upstream results and produces a synthesized output. When this strategy is used, the Aggregate node MAY have an agent binding.
+  - Implementations MAY support additional strategies. Unknown strategy names MUST be rejected at validation time.
+- An Aggregate node MUST NOT have an agent binding unless `llm_synthesize` (or another agent-backed strategy) is used.
 
-**JSON Example:**
+**JSON Example (CFB wire format):**
 
 ```json
 {
-  "id": "merge-analysis-results",
-  "type": "aggregate",
-  "wait_for": ["node-sentiment-analysis", "node-keyword-extraction", "node-entity-detection"],
-  "fail_fast": false,
-  "strategy": "merge_all",
-  "output_key": "combined_analysis",
-  "edges": [
-    { "to": "node-generate-report" }
-  ]
+  "fb_id": "AGGREGATE_RESULTS",
+  "cfb_type": "Aggregate",
+  "ports": {
+    "inputs": ["task_results_a", "task_results_b"],
+    "outputs": ["aggregated_output", "aggregation_meta"]
+  },
+  "guard": { "timeout_ms": 60000 },
+  "traits": { "strategy": "collect_only", "min_responses": "2" }
 }
 ```
 
 ### 3.4 Monitor
 
-**Purpose.** The Monitor primitive observes the materialized state of a running graph execution and emits events or activates downstream nodes when specified conditions are met.
+**Purpose.** The Monitor primitive observes coordination state and emits structured anomaly events when conditions of interest are detected. Monitor is a read-only observer — it MUST NOT mutate graph structure or task payloads.
 
-**Contract:**
+UMAO defines two monitoring modes. A conforming implementation MUST support at least one; implementations SHOULD support both.
 
-- A Monitor node MUST declare at least one watch condition via the `watch` field.
-- The coordinator MUST evaluate Monitor watch conditions after each event is appended to the event log.
-- When a watch condition evaluates to `true`, the coordinator MUST activate the corresponding outgoing edge.
-- A Monitor node MAY be configured to emit events without activating downstream nodes, using the `emit_only` flag.
+**Mode 1: Structural Detectors (Runtime Anchors).**
+
+Structural detectors are built-in heuristics that observe the coordination runtime itself — execution failures, input-required states, loop pressure (approaching max iterations), budget pressure (approaching cost limits), and content quality signals. These detectors are always-on and do not require user configuration. A Monitor node operating in structural detector mode:
+
+- MUST evaluate its detector set after each node completion or failure in the graph.
+- MUST emit a structured `AnomalyEvent` (see `schemas/primitive-contracts.schema.json`) when a detector fires, or `null` when no anomaly is detected.
+- MAY be configured as a **runtime anchor** (`traits.anchor = "true"`) that is automatically injected by the normalization layer and runs after every non-anchor node completes.
+
+**Mode 2: Watch Conditions (User-Defined).**
+
+Watch conditions are user-declared predicates evaluated against materialized state. A Monitor node operating in watch condition mode:
+
+- MUST declare at least one watch condition via the `watch` field (or equivalent `traits` configuration).
+- MUST evaluate watch conditions after each event is appended to the event log.
+- When a watch condition evaluates to `true`, the coordinator MUST activate the corresponding outgoing edge or emit the declared event.
 - A Monitor node MAY specify a `timeout` after which it activates a designated `on_timeout` edge if no watch condition has fired.
-- Monitor nodes MUST NOT mutate graph structure or task payloads. They are read-only observers of materialized state.
-- Multiple watch conditions on a single Monitor node MUST be evaluated independently. Each condition MAY fire at most once per Monitor activation cycle unless the `repeating` flag is set to `true`.
+- Each watch condition MAY fire at most once per Monitor activation cycle unless the `repeating` flag is set to `true`.
 
-**JSON Example:**
+**Common rules (both modes):**
+
+- Monitor nodes MUST NOT mutate graph structure or task payloads. They are read-only observers.
+- A Monitor node MAY be configured to emit events without activating downstream nodes, using the `emit_only` flag.
+- The output envelope of a Monitor node MUST conform to the `MonitorOutput` schema: `{ "anomaly_event": null | AnomalyEvent }`.
+
+**JSON Example (CFB wire format, structural detector mode):**
 
 ```json
 {
-  "id": "watch-cost-threshold",
-  "type": "monitor",
-  "watch": [
-    {
-      "condition": { "path": "$.metrics.total_tokens", "gt": 50000 },
-      "emit": "cost_threshold_exceeded",
-      "edge_to": "node-cost-alert-handler"
-    }
-  ],
-  "timeout": "PT5M",
-  "on_timeout": "node-timeout-handler"
+  "fb_id": "ANCHOR_MONITOR",
+  "cfb_type": "Monitor",
+  "ports": {
+    "inputs": ["observations", "coordination_state"],
+    "outputs": ["anomaly_event"]
+  },
+  "guard": { "timeout_ms": 120000 },
+  "traits": {
+    "anchor": "true",
+    "observe_nodes": "[\"DELEGATE_RESEARCH\",\"DELEGATE_SYNTHESIS\"]",
+    "anomaly_threshold_budget_usd": "0.20",
+    "anomaly_threshold_latency_ms": "25000"
+  }
 }
 ```
 
 ### 3.5 FlowControl
 
-**Purpose.** The FlowControl primitive governs the policy-level behavior of graph traversal: parallel fan-out, join behavior, retry, backoff, and concurrency limits.
+**Purpose.** The FlowControl primitive governs graph traversal policy. It has two complementary roles: **scheduling policy** (concurrency, retry, join behavior) and **reaction policy** (anomaly-driven routing). A FlowControl node MAY carry either or both policy surfaces.
 
 **Contract:**
 
-- A FlowControl node MUST carry a `flow_policy` field conforming to the FlowPolicySpec defined in Section 3.5.1.
-- A FlowControl node MAY be positioned before a set of parallel Delegate nodes to govern their concurrency.
-- The coordinator MUST enforce all constraints declared in the attached FlowPolicySpec.
-- A FlowControl node MAY be used as a join point by listing upstream node IDs in its `join_after` field. When used as a join point, it subsumes the Aggregate primitive and MUST also carry aggregation settings.
+- A FlowControl node MUST carry at least one policy surface: a `scheduling_policy` (Section 3.5.1), a `reaction_policy` (Section 3.5.2), or both.
+- A FlowControl node MAY be positioned before a set of parallel Delegate nodes to govern their concurrency via `scheduling_policy`.
+- A FlowControl node MAY be configured as a **runtime anchor** (`traits.anchor = "true"`) that receives anomaly events from an upstream Monitor node and routes execution via `reaction_policy`.
+- The coordinator MUST enforce all constraints declared in the attached policies.
 - A FlowControl node MUST NOT have an agent binding.
+- A FlowControl node MUST produce a `FlowControlOutput` envelope containing a `next_coord_action` with one of: `forward`, `loop`, `branch`, `escalate`, or `patch`.
 
-#### 3.5.1 FlowPolicySpec
+#### 3.5.1 SchedulingPolicy
 
-A FlowPolicySpec is a structured object that declares the behavioral constraints for a FlowControl node. The following fields are defined:
+A SchedulingPolicy governs how downstream work is dispatched — concurrency limits, retry behavior, join conditions, and timeouts.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -296,6 +321,7 @@ A FlowPolicySpec is a structured object that declares the behavioral constraints
 | `join_mode` | `"all"` \| `"any"` \| `"quorum"` | OPTIONAL | Join condition. `"all"` requires all tasks complete. `"any"` requires at least one. `"quorum"` requires a fraction specified in `quorum_fraction`. Default: `"all"`. |
 | `quorum_fraction` | float (0, 1] | OPTIONAL | Required when `join_mode` is `"quorum"`. |
 | `fail_fast` | boolean | OPTIONAL | If `true`, fail the FlowControl node immediately when any downstream task fails. Default: `false`. |
+| `allow_cycles` | boolean | OPTIONAL | If `true`, permits cyclic edges through this FlowControl node. Default: `false`. |
 
 **RetrySpec:**
 
@@ -307,65 +333,81 @@ A FlowPolicySpec is a structured object that declares the behavioral constraints
 | `max_delay` | ISO 8601 duration | OPTIONAL | Cap on delay between retries. |
 | `retryable_errors` | array of error codes | OPTIONAL | If provided, only errors whose code appears in this list are retried. All other errors propagate immediately. |
 
-**JSON Example:**
+#### 3.5.2 ReactionPolicy
+
+A ReactionPolicy governs how the FlowControl node routes execution in response to anomaly events from upstream Monitor nodes and coordination state changes (e.g., input-required pauses). This policy surface corresponds to the `flow-policy.schema.json` schema.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `input_required` | action string | OPTIONAL | Action to take when the coordination session enters an input-required (paused) state. One of: `"escalate"`, `"forward"`, `"loop"`, `"branch"`. Default: `"escalate"`. |
+| `anomaly_policies` | array of AnomalyPolicy | OPTIONAL | Ordered list of anomaly routing rules. Rules are evaluated in array order; the first matching rule wins. |
+| `default_anomaly_action` | action string | OPTIONAL | Fallback action when an anomaly is detected but no rule matches. Default: `"escalate"`. |
+| `no_anomaly_action` | action string | OPTIONAL | Action when no anomaly is detected. Default: `"forward"`. |
+
+**AnomalyPolicy** rules match against `AnomalyEvent` fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `match` | AnomalyMatch | Match criteria (kind, kind_prefix, severity_gte, confidence_gte, topic). All specified fields must match. Empty match = match all. |
+| `action` | action string | The coordination action to emit. |
+| `target` | node ID | Target node for `loop` or `branch` actions. |
+| `max_loops` | integer ≥ 1 | Maximum loop iterations for `loop` actions. |
+| `reason_template` | string | Template for the `CoordAction.reason` field. |
+
+**JSON Example (CFB wire format, scheduling policy):**
 
 ```json
 {
-  "id": "parallel-analysis-fan-out",
-  "type": "flow_control",
-  "flow_policy": {
-    "max_parallel": 3,
-    "join_mode": "all",
-    "fail_fast": false,
-    "retry": {
-      "max_attempts": 3,
-      "backoff": "exponential",
-      "initial_delay": "PT1S",
-      "max_delay": "PT30S"
-    },
-    "timeout": "PT10M",
-    "on_timeout": "node-analysis-timeout"
+  "fb_id": "FAN_OUT_ANALYSIS",
+  "cfb_type": "FlowControl",
+  "ports": {
+    "inputs": ["coordination_state"],
+    "outputs": ["next_coord_action"]
   },
-  "edges": [
-    { "to": "node-sentiment-analysis" },
-    { "to": "node-keyword-extraction" },
-    { "to": "node-entity-detection" }
-  ]
+  "guard": { "timeout_ms": 600000 },
+  "traits": {
+    "max_parallel": "3",
+    "join_mode": "all",
+    "allow_cycles": "false"
+  }
 }
 ```
 
-### 3.6 External Control Signal
-
-**Purpose.** The External Control Signal primitive allows an external actor (a human, an upstream system, or an orchestrating process) to inject a control decision into a running graph execution.
-
-**Contract:**
-
-- An External Control Signal node MUST declare the set of valid signal types it accepts via the `accepts` field.
-- The coordinator MUST suspend graph traversal at an External Control Signal node until a valid signal is received or a timeout elapses.
-- When a signal is received, the coordinator MUST validate that the signal type is listed in `accepts`. Signals with unlisted types MUST be rejected with a `signal_type_rejected` error.
-- The coordinator MUST route the graph to the outgoing edge whose `signal` field matches the received signal type.
-- If no matching edge is found, the coordinator MUST propagate a `signal_no_route` error.
-- If a `timeout` is declared and no signal is received within the specified duration, the coordinator MUST activate the `on_timeout` edge if declared, or halt the graph with a `signal_timeout` error.
-- External Control Signal nodes MUST NOT be used to mutate graph structure. They MAY carry a `payload` field whose content is appended to materialized state under a declared `output_key`.
-- The mechanism by which external signals are delivered to the coordinator is implementation-defined and outside the scope of this specification.
-
-**JSON Example:**
+**JSON Example (CFB wire format, reaction policy as runtime anchor):**
 
 ```json
 {
-  "id": "await-human-approval",
-  "type": "external_control_signal",
-  "accepts": ["approved", "rejected", "escalated"],
-  "output_key": "approval_decision",
-  "timeout": "PT24H",
-  "on_timeout": "node-escalation-handler",
-  "edges": [
-    { "to": "node-proceed-with-plan", "signal": "approved" },
-    { "to": "node-terminate-workflow",  "signal": "rejected" },
-    { "to": "node-escalation-handler",  "signal": "escalated" }
-  ]
+  "fb_id": "ANCHOR_FLOW_CONTROL",
+  "cfb_type": "FlowControl",
+  "ports": {
+    "inputs": ["anomaly_event", "aggregate_result", "coordination_state"],
+    "outputs": ["next_coord_action"]
+  },
+  "guard": { "timeout_ms": 5000 },
+  "traits": {
+    "anchor": "true",
+    "rules": "{\"input_required\":\"escalate\",\"anomaly_policies\":[{\"match\":{\"severity_gte\":\"high\"},\"action\":\"loop\",\"target\":\"DELEGATE_RESEARCH\",\"max_loops\":2}],\"default_anomaly_action\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
+  }
 }
 ```
+
+### 3.6 Human-in-the-Loop and External Control (Composition Pattern)
+
+UMAO does not define a dedicated primitive for external control signals or human-in-the-loop (HiL) interactions. Instead, HiL is achieved through composition of existing primitives, consistent with UMAO's design principle that "complex behaviors emerge from composition of primitives" (Section 1).
+
+**Composition mechanism.** The HiL pattern composes two existing capabilities:
+
+1. **Delegate with `input_required` outcome.** When an agent bound to a Delegate node requires additional input from a human or external system, it returns an `input_required` result containing an `agent_question`, a `continuation_id`, and optional `partial_data`. The coordinator suspends execution at that node and surfaces the question to the external actor.
+
+2. **FlowControl with `escalate` action.** When a FlowControl node's reaction policy detects an `input_required` state (via the `input_required` field in `ReactionPolicy`), it emits an `escalate` action. The coordinator suspends execution and waits for external input before resuming.
+
+**Resume.** When the external actor provides a response, the coordinator resumes execution from the paused state, injecting the response into the waiting node and continuing graph traversal.
+
+**External termination.** Any authorized external actor MAY terminate a graph execution at any time by delivering a termination signal to the coordinator. This is handled via the `ExecutionHooks` interface (implementation-defined) rather than a graph primitive. See Section 7.3 for termination invariants.
+
+**Why not a dedicated primitive?** A dedicated "External Control Signal" primitive would duplicate capabilities already available through Delegate (agent returning `input_required`) and FlowControl (reaction policy with `escalate`). Adding a sixth primitive increases the surface area without adding expressive power, and violates UMAO's minimality principle. The composition approach is both simpler and more flexible — any Delegate node can become a HiL gate without changing the graph topology.
+
+**Example composition.** See `primer/design-patterns.md` Section 10 (Human-in-the-Loop) for a complete worked example showing the Delegate + FlowControl composition pattern.
 
 ---
 
@@ -491,15 +533,14 @@ Each entry in the `nodes` array MUST conform to the following structure:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `id` | string | REQUIRED | Unique identifier within this graph. MUST be stable and not change after sealing. |
-| `type` | string | REQUIRED | One of: `"select"`, `"delegate"`, `"aggregate"`, `"monitor"`, `"flow_control"`, `"external_control_signal"`. |
-| `agent` | string or object | CONDITIONAL | REQUIRED for `"delegate"` nodes. MUST NOT be present on structural primitives (`"select"`, `"aggregate"`, `"flow_control"`, `"external_control_signal"`). |
+| `type` | string | REQUIRED | One of: `"select"`, `"delegate"`, `"aggregate"`, `"monitor"`, `"flow_control"`. |
+| `agent` | string or object | CONDITIONAL | REQUIRED for `"delegate"` nodes. MAY be present on `"aggregate"` nodes using `llm_synthesize` strategy. MUST NOT be present on `"select"` or `"flow_control"` nodes. |
 | `input_mapping` | object | OPTIONAL | JSON path expressions mapping context fields to task input fields. |
 | `output_key` | string | OPTIONAL | Key under which this node's output is stored in materialized state. |
 | `edges` | array | REQUIRED | Array of edge objects. See Section 5.3. |
 | `flow_policy` | FlowPolicySpec | CONDITIONAL | REQUIRED for `"flow_control"` nodes. |
-| `wait_for` | array of node IDs | CONDITIONAL | REQUIRED for `"aggregate"` nodes and OPTIONAL for `"flow_control"` nodes acting as join points. |
-| `watch` | array | CONDITIONAL | REQUIRED for `"monitor"` nodes. |
-| `accepts` | array of strings | CONDITIONAL | REQUIRED for `"external_control_signal"` nodes. |
+| `wait_for` | array of node IDs | OPTIONAL | OPTIONAL for `"aggregate"` nodes (readiness is primarily determined by incoming `depends_on` edges; if present, `wait_for` MUST be consistent with edge topology). OPTIONAL for `"flow_control"` nodes acting as join points. |
+| `watch` | array | CONDITIONAL | REQUIRED for `"monitor"` nodes operating in watch condition mode. OPTIONAL for structural detector mode. |
 | `timeout` | ISO 8601 duration | OPTIONAL | Node-level timeout. |
 | `on_timeout` | node ID | OPTIONAL | Node to activate on timeout. |
 | `metadata` | object | OPTIONAL | Arbitrary node-level annotations. Not interpreted by the executor. |
@@ -513,7 +554,7 @@ Each entry in a node's `edges` array MUST conform to the following structure:
 | `to` | string | REQUIRED | ID of the target node. MUST refer to a node defined in the same Graph IR document. |
 | `guard` | GuardCondition or `"default"` | OPTIONAL | Guard condition controlling edge traversal. See Section 5.4. |
 | `on_failure` | boolean | OPTIONAL | If `true`, this edge is activated only when the source node produces a failure result. At most one `on_failure` edge MAY be declared per node. |
-| `signal` | string | CONDITIONAL | REQUIRED for edges on `"external_control_signal"` nodes. The signal type that activates this edge. |
+| `kind` | string | OPTIONAL | Edge semantic type for the CFB wire format: `"depends_on"`, `"parallel"`, `"fallback"`, or `"conditional"`. See Section 5.3.1. |
 | `label` | string | OPTIONAL | Human-readable label for documentation or visualization. Not interpreted by the executor. |
 
 The coordinator MUST NOT traverse an edge whose guard condition evaluates to `false`.
@@ -607,7 +648,7 @@ The following normative rules apply:
 | `node.failed` | A node has reached a terminal failed state. Carries the error payload. |
 | `node.skipped` | A node was not activated because no incoming guard condition evaluated to `true`. |
 | `edge.traversed` | An edge was traversed. Carries source and target node IDs. |
-| `signal.received` | An external control signal was received at an External Control Signal node. |
+| `input.received` | A Delegate node received external input after an `input_required` suspension, enabling execution to resume. |
 | `graph.completed` | All terminal nodes have completed. The graph execution is finished. |
 | `graph.failed` | The graph has halted due to an unrecoverable error. |
 
@@ -661,7 +702,7 @@ A single coordinator process manages the full event log and all task dispatch. N
 A primary coordinator holds exclusive leader authority and appends events. One or more followers replicate the event log for fault tolerance. In the event of leader failure, a new leader MUST be elected before execution resumes. The election mechanism is implementation-defined. The elected leader MUST NOT re-dispatch tasks already recorded in the event log unless retry conditions are met.
 
 **Profile 3: Partitioned Execution.**
-The graph is partitioned into sub-graphs, and each partition is executed by a separate coordinator. A root coordinator holds authority over the top-level graph and delegates sub-graph execution to child coordinators. Each child coordinator holds authority only over its assigned partition. The root coordinator MUST NOT dispatch tasks into a child coordinator's partition. Cross-partition communication MUST be modeled as an External Control Signal node at partition boundaries.
+The graph is partitioned into sub-graphs, and each partition is executed by a separate coordinator. A root coordinator holds authority over the top-level graph and delegates sub-graph execution to child coordinators. Each child coordinator holds authority only over its assigned partition. The root coordinator MUST NOT dispatch tasks into a child coordinator's partition. Cross-partition communication MUST be modeled as Delegate nodes at partition boundaries, using the `input_required` outcome to synchronize across partitions.
 
 Implementations supporting Profile 3 MUST also satisfy all requirements of Profile 2 within each partition.
 
@@ -704,16 +745,17 @@ In the absence of explicit policy declarations, a conforming coordinator MUST ap
 
 | Behavior | Default |
 |---|---|
-| Select edge evaluation order | Declaration order in the `edges` array. |
-| Select with no matching guard | Halt with `select_no_branch` error (no `default` edge assumed). |
-| Aggregate `fail_fast` | `false` (wait for all nodes, then evaluate). |
+| Select with no matching agents | Halt with `select_no_match` error. |
+| Aggregate strategy | `collect_only` (gather all results without transformation). |
+| Aggregate `fail_fast` | `false` (wait for all upstream nodes, then evaluate). |
 | FlowControl `max_parallel` | Unbounded (all eligible downstream nodes activated immediately). |
 | FlowControl `join_mode` | `"all"` (wait for all downstream nodes). |
 | RetrySpec `backoff` | `"none"` (no delay between retries). |
 | RetrySpec `initial_delay` | `"PT0S"` (zero delay). |
 | Delegate retry count | 0 (no retries; fail immediately). |
 | Monitor `repeating` | `false` (each watch condition fires at most once). |
-| External Control Signal `timeout` | No timeout (wait indefinitely). |
+| FlowControl `input_required` action | `"escalate"` (surface to human/supervisor). |
+| FlowControl `no_anomaly_action` | `"forward"` (continue execution). |
 | Graph cycles | Not permitted (validator MUST reject cyclic graphs without explicit `allow_cycles` policy). |
 | Task input when `input_mapping` absent | Full current context object passed as task payload. |
 | Node `output_key` when absent | Output stored under the node's `id`. |
@@ -740,17 +782,17 @@ The following table enumerates the normative requirements for UMAO Core conforma
 
 | ID | Requirement |
 |---|---|
-| CORE-001 | The implementation MUST support all six primitive types: Select, Delegate, Aggregate, Monitor, FlowControl, External Control Signal. |
+| CORE-001 | The implementation MUST support all five primitive types: Select, Delegate, Aggregate, Monitor, FlowControl. |
 | CORE-002 | The implementation MUST reject any Graph IR document where `spec_version` is absent or is not `"umao-1.0"`. |
 | CORE-003 | The implementation MUST reject any Graph IR document where `sealed` is absent or `false`. |
 | CORE-004 | The implementation MUST NOT modify graph structure during execution. |
 | CORE-005 | The implementation MUST maintain an append-only event log with monotonically increasing sequence numbers. |
 | CORE-006 | The implementation MUST compute materialized state exclusively from the event log. |
 | CORE-007 | The implementation MUST assign idempotency keys to all task dispatches as specified in Section 6.3. |
-| CORE-008 | The implementation MUST evaluate Select edges in declaration order and activate exactly one branch. |
-| CORE-009 | The implementation MUST NOT activate an Aggregate or FlowControl join node until all `wait_for` nodes have reached a terminal state (subject to `fail_fast` policy). |
+| CORE-008 | The implementation MUST resolve Select agent queries against the available agent registry and return at least one matching agent, or fail with `select_no_match`. |
+| CORE-009 | The implementation MUST NOT activate an Aggregate node until all upstream nodes connected via `depends_on` edges have reached a terminal state (subject to `fail_fast` policy). |
 | CORE-010 | The implementation MUST enforce FlowPolicySpec constraints, including `max_parallel`, `join_mode`, `timeout`, and `retry`. |
-| CORE-011 | The implementation MUST suspend execution at External Control Signal nodes until a valid signal is received or timeout elapses. |
+| CORE-011 | The implementation MUST suspend execution when a Delegate node returns `input_required` and resume when external input is provided. |
 | CORE-012 | The implementation MUST halt execution and append a `graph_integrity_violation` event upon detecting Graph IR tampering. |
 | CORE-013 | The implementation MUST apply all deterministic defaults specified in Section 8 in the absence of explicit policy. |
 | CORE-014 | The implementation MUST support all guard condition operators specified in Section 5.4. |
@@ -764,16 +806,16 @@ In addition to all CORE requirements, UMAO Full conformance requires:
 |---|---|
 | FULL-001 | The implementation MUST support distributed Leader–Follower execution (Profile 2 from Section 6.4). |
 | FULL-002 | The implementation MUST guarantee that leader transitions do not result in duplicate event log entries. |
-| FULL-003 | The implementation MUST support Partitioned Execution (Profile 3) with correct cross-partition boundary modeling via External Control Signal nodes. |
+| FULL-003 | The implementation MUST support Partitioned Execution (Profile 3) with correct cross-partition boundary modeling via Delegate nodes with `input_required` outcomes. |
 | FULL-004 | The implementation MUST pass all conformance test cases enumerated below. |
 
 **Conformance Test Cases:**
 
 | Test ID | Description | Expected Outcome |
 |---|---|---|
-| TC-SELECT-01 | Graph with three-branch Select node where only the second guard is true. | Exactly the second branch is activated. No other branches are activated. |
-| TC-SELECT-02 | Graph with three-branch Select node where no guard is true and no `default` edge is declared. | Graph halts with `select_no_branch` error. |
-| TC-SELECT-03 | Graph with three-branch Select node where no guard is true and a `default` edge is declared. | Default branch is activated. |
+| TC-SELECT-01 | Select node with required capability "summarization"; registry contains one matching agent. | `selected_agents` output contains exactly that agent. |
+| TC-SELECT-02 | Select node with required capability "nonexistent"; registry has no match. | Graph halts with `select_no_match` error. |
+| TC-SELECT-03 | Select node with no required capabilities; registry contains three agents. | `selected_agents` output contains all three agents. |
 | TC-DELEGATE-01 | Delegate node whose agent returns a successful result. | `task.result_received` and `node.completed` events appended. Downstream node activated. |
 | TC-DELEGATE-02 | Delegate node whose agent returns failure, with no `on_failure` edge. | `node.failed` event appended. Graph halts. |
 | TC-DELEGATE-03 | Delegate node whose agent returns failure, with `on_failure` edge declared. | `on_failure` edge traversed. Downstream error handler activated. |
@@ -783,8 +825,8 @@ In addition to all CORE requirements, UMAO Full conformance requires:
 | TC-MONITOR-01 | Monitor node with a watch condition on a numeric threshold; threshold is exceeded mid-execution. | Outgoing edge is activated at the event that causes the threshold to be exceeded. |
 | TC-FLOWCONTROL-01 | FlowControl node with `max_parallel: 2` and three downstream Delegate nodes. | At most two Delegate tasks are active simultaneously. Third begins only after one completes. |
 | TC-FLOWCONTROL-02 | FlowControl node with `join_mode: "any"` and three downstream Delegate nodes; first completes. | Join activates immediately after first completion. Other tasks are cancelled. |
-| TC-EXTERNAL-01 | External Control Signal node awaiting `"approved"` or `"rejected"`; `"approved"` signal delivered. | Correct outgoing edge traversed. Signal payload stored under `output_key`. |
-| TC-EXTERNAL-02 | External Control Signal node with `timeout: "PT1S"` and no signal delivered within timeout. | `on_timeout` edge activated after timeout elapses. |
+| TC-HIL-01 | Delegate node whose agent returns `input_required` with agent_question and continuation_id. | Execution suspends. Status is `WaitingForInput`. |
+| TC-HIL-02 | Resume from `WaitingForInput` with user answer. | Waiting node completes with user answer injected. Downstream nodes activate. |
 | TC-IDEMPOTENCY-01 | Coordinator restarts mid-execution after `task.dispatched` but before `task.result_received`. | After restart, coordinator does not re-dispatch the task. It waits for the result. |
 | TC-METADATA-01 | Graph IR with `spec_version: "umao-0.9"` submitted for execution. | Executor rejects the graph before execution begins. |
 | TC-METADATA-02 | Graph IR with `sealed: false` submitted for execution. | Executor rejects the graph before execution begins. |
@@ -796,7 +838,7 @@ The following behaviors are defined by this specification but are OPTIONAL. Impl
 
 - **Inline Agent Specification.** See Section 4.3. If implemented, the schema for inline specs MUST be documented.
 - **Looping Graphs.** Support for `"allow_cycles": true` in FlowPolicySpec. If implemented, the implementation MUST document its cycle detection and termination conditions.
-- **Custom Aggregation Strategy.** Support for `"strategy": "custom"` on Aggregate nodes with a `strategy_ref` binding.
+- **LLM Synthesize Aggregation.** Support for `"strategy": "llm_synthesize"` on Aggregate nodes with an agent binding.
 - **Extended Event Types.** Custom event types under the `schema_extensions` namespace.
 - **Profile 2 and Profile 3 distributed execution.** See Section 6.4.
 
@@ -810,7 +852,7 @@ The following behaviors are defined by this specification but are OPTIONAL. Impl
 
 **Graph IR Integrity.** The Graph IR MUST be protected from unauthorized modification. Section 7.1 defines the runtime invariants. Implementations SHOULD use cryptographic signing or content-addressed storage for Graph IR artifacts.
 
-**Signal Authorization.** External Control Signal nodes receive signals from external actors. Implementations MUST document the authorization model for signal delivery. Implementations SHOULD require signals to carry verifiable identity credentials (e.g., signed tokens).
+**Resume Authorization.** When execution is suspended for human input (via `input_required` outcomes), implementations MUST document the authorization model for providing the resume input. Implementations SHOULD require resume requests to carry verifiable identity credentials (e.g., signed tokens).
 
 **Agent Trust.** Agents are external processes. Implementations MUST NOT grant agents the ability to modify graph structure, access the event log directly, or impersonate the coordinator. The coordinator is the sole authority for graph state mutations.
 
@@ -876,7 +918,7 @@ The following JSON Schemas are informative complements to the normative text in 
       "required": ["id", "type", "edges"],
       "properties": {
         "id":            { "type": "string" },
-        "type":          { "type": "string", "enum": ["select", "delegate", "aggregate", "monitor", "flow_control", "external_control_signal"] },
+        "type":          { "type": "string", "enum": ["select", "delegate", "aggregate", "monitor", "flow_control"] },
         "agent":         { "oneOf": [{ "type": "string" }, { "type": "object" }] },
         "input_mapping": { "type": "object" },
         "output_key":    { "type": "string" },
@@ -1069,20 +1111,19 @@ Run three analysis agents in parallel, merge results, await human approval, then
       "id": "merge-results",
       "type": "aggregate",
       "wait_for": ["sentiment", "keywords", "entities"],
-      "strategy": "merge_all",
+      "strategy": "collect_only",
       "output_key": "combined_analysis",
       "edges": [{ "to": "await-approval" }]
     },
     {
       "id": "await-approval",
-      "type": "external_control_signal",
-      "accepts": ["approved", "rejected"],
+      "type": "delegate",
+      "agent": "human-review-agent",
+      "input_mapping": { "analysis": "$.combined_analysis" },
       "output_key": "approval_decision",
-      "timeout": "P1D",
-      "on_timeout": "escalate",
       "edges": [
-        { "to": "publish",  "signal": "approved" },
-        { "to": "discard",  "signal": "rejected" }
+        { "to": "publish", "guard": { "path": "$.approval_decision.verdict", "eq": "approved" } },
+        { "to": "discard", "guard": "default" }
       ]
     },
     {
@@ -1158,13 +1199,12 @@ A long-running agent task monitored for cost threshold exceedance, with retry po
     },
     {
       "id": "emergency-stop",
-      "type": "external_control_signal",
-      "accepts": ["confirm_stop", "override_continue"],
-      "timeout": "PT30S",
-      "on_timeout": "force-stop",
+      "type": "delegate",
+      "agent": "emergency-review-agent",
+      "output_key": "stop_decision",
       "edges": [
-        { "to": "force-stop",      "signal": "confirm_stop" },
-        { "to": "run-job",         "signal": "override_continue" }
+        { "to": "force-stop", "guard": { "path": "$.stop_decision.action", "eq": "stop" } },
+        { "to": "run-job",    "guard": "default" }
       ]
     },
     {

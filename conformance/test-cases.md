@@ -41,7 +41,7 @@ This document describes the normative conformance test cases for the UMAO specif
 ### TC-GIR-05 — Missing Edge `kind`
 
 **Input:** An edge object with `from` and `to` populated, but no `kind` field.  
-**Expected:** REJECTED. `kind` is required on every edge. Valid values: `depends_on`, `parallel`, `observe`.
+**Expected:** REJECTED. `kind` is required on every edge. Valid values: `depends_on`, `parallel`, `fallback`, `conditional`.
 
 ---
 
@@ -56,7 +56,7 @@ This document describes the normative conformance test cases for the UMAO specif
 ### TC-GIR-07 — Valid Normalized Graph with Anchors
 
 **Input:** A graph containing `Delegate`, `Monitor`, and `FlowControl` nodes with correct anchor edges.  
-**Expected:** ACCEPTED. All primitive types are valid; the presence of anchor nodes and `observe` edges is conformant.  
+**Expected:** ACCEPTED. All primitive types are valid; the presence of anchor nodes and `depends_on` edges between anchors is conformant.  
 **Fixture:** `conformance/fixtures/valid-graphs/normalized-with-anchors.json`
 
 ---
@@ -96,7 +96,7 @@ This document describes the normative conformance test cases for the UMAO specif
 ### TC-PC-02 — Aggregate Output Shape
 
 **Input:** An `AggregateOutput` object with `aggregated_output` populated and `aggregation_meta` present.  
-**Expected:** ACCEPTED. `strategy` in meta must be one of `collect`, `vote`, `merge`.
+**Expected:** ACCEPTED. `strategy` must be one of `collect_only`, `vote`, `llm_synthesize`.
 
 ---
 
@@ -109,15 +109,15 @@ This document describes the normative conformance test cases for the UMAO specif
 
 ### TC-PC-04 — FlowControl Output Shape
 
-**Input:** A `FlowControlOutput` with `next_coord_action.action` set to `"continue"`.  
-**Expected:** ACCEPTED. Valid `action` values: `continue`, `halt`, `patch`, `reroute`.
+**Input:** A `FlowControlOutput` with `next_coord_action.action` set to `"forward"`.  
+**Expected:** ACCEPTED. Valid `action` values: `forward`, `loop`, `branch`, `escalate`, `patch`.
 
 ---
 
 ### TC-PC-05 — Select Output Shape
 
-**Input:** A `SelectOutput` with `selected_agents` as a non-empty array of agent descriptor objects.  
-**Expected:** ACCEPTED. Each descriptor must have a `agent_id` and a `rationale` string.
+**Input:** A `SelectOutput` with `selected_agents` as a non-empty array of agent identifier strings.  
+**Expected:** ACCEPTED. Each entry must be a non-empty string (agent URI, registry key, or DNS name).
 
 ---
 

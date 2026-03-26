@@ -9,7 +9,7 @@
 | Aspect | A2A | MCP | LangGraph | UMAO |
 |--------|-----|-----|-----------|------|
 | **Layer** | Communication | Tool access | Graph execution | Coordination |
-| **Primitives** | Task / Message | Tool / Resource | Node / Edge | Select / Delegate / Aggregate / Monitor / FlowControl |
+| **Primitives** | Task / Message | Tool / Resource | Node / Edge | Select / Delegate / Aggregate / Monitor / FlowControl (5 primitives) |
 | **State model** | Stateless per task | Stateless | Checkpoint-based | Append-only event log |
 | **Transport** | HTTP / SSE | stdio / HTTP | In-process | Transport-agnostic |
 | **Graph topology** | None | None | Explicit (Python) | Explicit (JSON IR) |

@@ -123,7 +123,7 @@ The following event types are defined by this specification. All use the `org.um
 | `org.umao.coordination.planner.feedback` | The planner has emitted feedback based on execution results or monitor output. |
 | `org.umao.coordination.output.produced` | A final output artifact has been produced by the coordination run. |
 | `org.umao.coordination.execution.complete` | The coordination run has reached a terminal state: either Completed or Failed. See Section 9. |
-| `org.umao.coordination.execution.terminated` | The coordination run was stopped due to an external control signal. See Section 9. |
+| `org.umao.coordination.execution.terminated` | The coordination run was stopped due to an external termination signal. See Section 9. |
 
 ---
 
@@ -152,7 +152,7 @@ An `execution.complete` event MUST carry a `data` field indicating the terminal 
 
 ### 9.2 Execution Terminated
 
-`org.umao.coordination.execution.terminated` is emitted when a coordination run is stopped due to an external control signal (e.g., operator cancellation, budget enforcement, or external stop command).
+`org.umao.coordination.execution.terminated` is emitted when a coordination run is stopped due to an external termination signal (e.g., operator cancellation, budget enforcement, or external stop command).
 
 - A terminated run MUST emit `execution.terminated`.
 - A terminated run MUST NOT emit `execution.complete`.

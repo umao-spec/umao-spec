@@ -109,7 +109,7 @@ Each element of the `edges` array MUST be a CfbEdge object conforming to the fol
 | `to` | Object | REQUIRED | Target endpoint of the edge. |
 | `to.fb_id` | String | REQUIRED | The `fb_id` of the target node. MUST reference a node present in `nodes`. |
 | `to.port` | String | REQUIRED | The input port name on the target node. MUST reference a port declared in `ports.inputs` of the target node. |
-| `kind` | String (enum) | REQUIRED | Edge semantic type. MUST be one of: `depends_on`, `parallel`, `fallback`. See Section 8. |
+| `kind` | String (enum) | REQUIRED | Edge semantic type. MUST be one of: `depends_on`, `parallel`, `fallback`, `conditional`. See Section 8. |
 | `latency_budget_ms` | Integer | OPTIONAL | Soft latency budget for data traversal across this edge, in milliseconds. When present, MUST be a positive integer. |
 
 ---
@@ -157,6 +157,10 @@ The target node MAY begin execution concurrently with the source node. The sched
 ### 8.3 `fallback`
 
 The target node MUST execute only when the source node has failed (all retries exhausted, guard budget exceeded, or execution error with no recovery). If the source node completes successfully, the target node MUST NOT execute via this edge. Fallback edges provide explicit failure recovery paths.
+
+### 8.4 `conditional`
+
+The target node MAY execute only when a guard predicate on the edge evaluates to `true` against materialized state. A `conditional` edge MUST carry a `predicate` field containing an `EdgePredicate` object (see `schemas/graph-ir.schema.json`). If the predicate evaluates to `false`, the edge MUST NOT be traversed. Conditional edges enable data-driven branch routing — choosing one of N downstream paths based on runtime state. Multiple conditional edges from the same node are evaluated in declaration order; the first matching edge is traversed.
 
 ---
 
@@ -243,7 +247,7 @@ A coordination run MUST be considered **terminated** under the following conditi
 
 - **Completed**: All non-infra-anchor nodes in the graph have reached a `Completed` execution state, and no further ready nodes exist.
 - **Failed**: One or more nodes have reached a `Failed` execution state with no retry budget remaining and no applicable fallback edges, and no further progress is possible.
-- **Externally terminated**: An external control signal has been received by the coordination runtime, requiring the run to stop regardless of node execution state.
+- **Externally terminated**: An external termination signal has been received by the coordination runtime, requiring the run to stop regardless of node execution state.
 
 Upon reaching a terminal condition, the coordination runtime MUST emit the appropriate terminal event as defined in the UMAO CloudEvents Boundary Profile:
 
@@ -265,5 +269,5 @@ A conformant UMAO Graph IR implementation:
 6. MUST enforce infra anchor protection (Section 10.2): `RemoveNode` on `Monitor` or `FlowControl` nodes MUST be rejected.
 7. MUST enforce patch authority: only the leader-controlled flow path MAY apply hot-patches.
 8. MUST enforce canonical port declarations (Section 7) for all standard CFB types.
-9. MUST implement the edge semantics defined in Section 8 for `depends_on`, `parallel`, and `fallback` edge types.
+9. MUST implement the edge semantics defined in Section 8 for `depends_on`, `parallel`, `fallback`, and `conditional` edge types.
 10. MUST emit `org.umao.coordination.execution.complete` or `org.umao.coordination.execution.terminated` (but not both) upon run termination, per Section 11.2.

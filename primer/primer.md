@@ -6,7 +6,7 @@
 
 ## 1. What Is UMAO?
 
-UMAO (Unified Multi-Agent Orchestration) is a coordination layer that sits above agent communication protocols such as A2A and tool-access protocols such as MCP. It defines five composable primitives — **Select**, **Delegate**, **Aggregate**, **Monitor**, and **FlowControl** — and a portable **Graph IR** that encodes how those primitives connect into an executable workflow. Rather than hard-coding orchestration logic inside individual agents or inside a specific runtime framework, UMAO separates *what work to do* (the planner's responsibility) from *how to coordinate that work* (the runtime's responsibility). The result is a structured, auditable, and transport-agnostic coordination contract that any conformant runtime can execute.
+UMAO (Unified Multi-Agent Orchestration) is a coordination layer that sits above agent communication protocols such as A2A and tool-access protocols such as MCP. It defines five composable primitives — **Select**, **Delegate**, **Aggregate**, **Monitor**, and **FlowControl** — and a portable **Graph IR** that encodes how those primitives connect into an executable workflow. Human-in-the-loop and external control patterns are achieved through composition of these primitives (Delegate with `input_required` + FlowControl `escalate`), not via a dedicated primitive. Rather than hard-coding orchestration logic inside individual agents or inside a specific runtime framework, UMAO separates *what work to do* (the planner's responsibility) from *how to coordinate that work* (the runtime's responsibility). The result is a structured, auditable, and transport-agnostic coordination contract that any conformant runtime can execute.
 
 ---
 
@@ -53,11 +53,11 @@ A2A provides the mechanism for one agent to invoke another. MCP provides the mec
 
 | Primitive | Role |
 |-----------|------|
-| **Select** | Chooses a subset of available agents for a task, with a rationale for each choice. |
+| **Select** | Queries the agent registry and returns agents matching specified capabilities. Branch routing is an edge-level concern via guard conditions. |
 | **Delegate** | Sends a task to a specific agent and collects its result. The workhorse of most graphs. |
-| **Aggregate** | Collects outputs from multiple upstream nodes and combines them according to a strategy (`collect`, `vote`, `merge`). |
-| **Monitor** | An infrastructure anchor that observes Delegate nodes, tracks budget and latency, and emits structured anomaly events. |
-| **FlowControl** | An infrastructure anchor that receives anomaly events and graph state, evaluates policy rules, and emits a `next_coord_action` directive (continue, halt, patch, or reroute). |
+| **Aggregate** | Collects outputs from multiple upstream nodes and combines them according to a strategy (`collect_only`, `vote`, `llm_synthesize`). Readiness is determined by incoming `depends_on` edges. |
+| **Monitor** | An infrastructure anchor that observes coordination state via structural detectors (execution failures, budget pressure, loop pressure) and/or user-defined watch conditions, and emits structured anomaly events. |
+| **FlowControl** | An infrastructure anchor that receives anomaly events and graph state. Carries two policy surfaces: SchedulingPolicy (concurrency, retry, join) and ReactionPolicy (anomaly routing rules). Emits a `next_coord_action` directive (forward, loop, branch, escalate, or patch). |
 
 ### Two-Phase Graph Model
 
@@ -98,7 +98,7 @@ UMAO uses CloudEvents for all coordination state that crosses a runtime boundary
 
 ## 6. Design Patterns
 
-UMAO's six primitives can express every well-known multi-agent orchestration pattern through three structural motifs: **chains** (sequential Delegate nodes), **fan-out/fan-in** (FlowControl + parallel Delegates + Aggregate), and **loops with guards** (Select/Monitor + FlowControl cycles).
+UMAO's five primitives can express every well-known multi-agent orchestration pattern through three structural motifs: **chains** (sequential Delegate nodes), **fan-out/fan-in** (FlowControl + parallel Delegates + Aggregate), and **loops with guards** (Select/Monitor + FlowControl cycles). Human-in-the-loop emerges from composition of Delegate (`input_required`) and FlowControl (`escalate`), not from a dedicated primitive.
 
 For a complete walkthrough of nine patterns — Sequential Workflow, Concurrent Agents, Handoffs, Mixture of Agents, Reflection, Multi-Agent Debate, Group Chat, Code Execution, and Human-in-the-Loop — with Graph IR examples and Mermaid diagrams, see **[Design Patterns](design-patterns.md)**.
 

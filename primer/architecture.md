@@ -97,9 +97,9 @@ flowchart LR
 
 **Flow description:**
 
-1. **Select** evaluates available agents and outputs a `selected_agents` list with per-agent rationale.
+1. **Select** queries the agent registry by capability and outputs a `selected_agents` list.
 2. Two **Delegate** worker nodes execute in parallel (connected via `"kind": "parallel"` edges from Select).
-3. **Aggregate** collects the two worker results using the `collect` strategy.
+3. **Aggregate** collects the two worker results using the `collect_only` strategy.
 4. A final **Delegate** synthesizer receives the aggregated output and produces the final result.
 5. The **Monitor** anchor observes both worker Delegates throughout execution, emitting anomaly events if budget or latency thresholds are exceeded.
 6. The **FlowControl** anchor receives anomaly events and decides whether to continue, halt, or patch the graph.

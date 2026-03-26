@@ -165,8 +165,12 @@
         },
         "kind": {
           "type": "string",
-          "description": "Edge semantic type. 'depends_on' indicates sequential data dependency; 'parallel' indicates concurrent execution without data dependency; 'fallback' indicates the target node activates only when the source node fails.",
-          "enum": ["depends_on", "parallel", "fallback"]
+          "description": "Edge semantic type. 'depends_on' indicates sequential data dependency; 'parallel' indicates concurrent execution without data dependency; 'fallback' indicates the target node activates only when the source node fails; 'conditional' indicates a guarded branch where traversal depends on a predicate evaluated against materialized state.",
+          "enum": ["depends_on", "parallel", "fallback", "conditional"]
+        },
+        "predicate": {
+          "$ref": "#/$defs/EdgePredicate",
+          "description": "Guard predicate for 'conditional' edges. REQUIRED when kind is 'conditional'. Evaluated against materialized state; edge is traversed only when the predicate evaluates to true."
         },
         "latency_budget_ms": {
           "type": "integer",
@@ -192,6 +196,54 @@
           "minLength": 1
         }
       }
+    },
+    "EdgePredicate": {
+      "type": "object",
+      "description": "A guard predicate for conditional edges. Supports comparison operators against a JSONPath-resolved value, boolean combinators (all/any), and special keywords ('default' for fallback branch). Evaluated against the current materialized state.",
+      "oneOf": [
+        {
+          "required": ["path"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "JSONPath expression evaluated against materialized state. Root is '$'."
+            },
+            "eq": {},
+            "neq": {},
+            "gt": { "type": "number" },
+            "gte": { "type": "number" },
+            "lt": { "type": "number" },
+            "lte": { "type": "number" },
+            "in": { "type": "array" },
+            "not_in": { "type": "array" },
+            "exists": { "type": "boolean" },
+            "not_exists": { "type": "boolean" },
+            "matches": { "type": "string", "description": "Regular expression pattern to match against the resolved value." }
+          }
+        },
+        {
+          "required": ["all"],
+          "properties": {
+            "all": {
+              "type": "array",
+              "description": "Logical AND — all nested predicates must evaluate to true.",
+              "items": { "$ref": "#/$defs/EdgePredicate" },
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": ["any"],
+          "properties": {
+            "any": {
+              "type": "array",
+              "description": "Logical OR — at least one nested predicate must evaluate to true.",
+              "items": { "$ref": "#/$defs/EdgePredicate" },
+              "minItems": 1
+            }
+          }
+        }
+      ]
     }
   }
 }

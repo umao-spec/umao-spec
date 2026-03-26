@@ -6,7 +6,7 @@
 
 ## 1. Introduction
 
-A recurring claim in the UMAO specification is that **all coordination behavior MUST be expressible as a composition of six primitives**: Select, Delegate, Aggregate, Monitor, FlowControl, and External Control Signal (§3). This document provides constructive evidence for that claim by mapping nine well-known multi-agent design patterns — drawn from AutoGen, CrewAI, LangGraph, and the broader literature — to UMAO graphs.
+A recurring claim in the UMAO specification is that **all coordination behavior MUST be expressible as a composition of five primitives**: Select, Delegate, Aggregate, Monitor, and FlowControl (§3). Human-in-the-loop behavior emerges from composition of Delegate (`input_required` outcome) and FlowControl (`escalate` action), not from a dedicated primitive. This document provides constructive evidence for that claim by mapping nine well-known multi-agent design patterns — drawn from AutoGen, CrewAI, LangGraph, and the broader literature — to UMAO graphs.
 
 The patterns are not novel; they are widely recognized in multi-agent systems research and framework documentation. What is novel is the claim that a single, fixed set of typed primitives can express all of them as portable, inspectable, schema-validated Graph IR documents rather than framework-specific code.
 
@@ -147,7 +147,7 @@ graph TD
       "id": "collect-results",
       "type": "aggregate",
       "wait_for": ["agent-a", "agent-b", "agent-c"],
-      "strategy": "merge_all",
+      "strategy": "collect_only",
       "output_key": "all_results",
       "edges": []
     }
@@ -250,7 +250,7 @@ graph TD
     FC[FlowControl: fan-out] --> P1[Delegate: Proposer 1]
     FC --> P2[Delegate: Proposer 2]
     FC --> P3[Delegate: Proposer 3]
-    P1 --> AGG[Aggregate: merge_all]
+    P1 --> AGG[Aggregate: collect_only]
     P2 --> AGG
     P3 --> AGG
     AGG --> SYN[Delegate: Synthesizer]
@@ -302,7 +302,7 @@ graph TD
       "id": "collect-proposals",
       "type": "aggregate",
       "wait_for": ["proposer-1", "proposer-2", "proposer-3"],
-      "strategy": "merge_all",
+      "strategy": "collect_only",
       "output_key": "all_proposals",
       "edges": [{ "to": "synthesize" }]
     },
@@ -476,7 +476,7 @@ graph TD
       "id": "collect-arguments",
       "type": "aggregate",
       "wait_for": ["debater-a", "debater-b", "debater-c"],
-      "strategy": "merge_all",
+      "strategy": "collect_only",
       "output_key": "round_arguments",
       "edges": [{ "to": "check-convergence" }]
     },
@@ -739,7 +739,7 @@ graph TD
 
 **Where it appears.** AutoGen human proxy, approval gates, supervised autonomy, content moderation pipelines.
 
-**Primitives used:** Delegate, Aggregate, External Control Signal.
+**Primitives used:** Delegate (with `input_required` outcome), Aggregate, FlowControl (with `escalate` reaction policy).
 
 ```mermaid
 graph TD
@@ -747,10 +747,10 @@ graph TD
     FC --> D2[Delegate: Analysis B]
     D1 --> AGG[Aggregate: merge]
     D2 --> AGG
-    AGG --> ECS[External Control Signal: human approval]
-    ECS -->|approved| PUB[Delegate: Publish]
-    ECS -->|rejected| DISC[Delegate: Discard]
-    ECS -->|timeout| ESC[Delegate: Escalate]
+    AGG --> REV[Delegate: Human Review Agent]
+    REV -->|approved| PUB[Delegate: Publish]
+    REV -->|rejected| DISC[Delegate: Discard]
+    REV -->|input_required| ESC[FlowControl: escalate]
 ```
 
 **Graph IR:**
@@ -791,20 +791,19 @@ graph TD
       "id": "merge",
       "type": "aggregate",
       "wait_for": ["analysis-a", "analysis-b"],
-      "strategy": "merge_all",
+      "strategy": "collect_only",
       "output_key": "combined_analysis",
       "edges": [{ "to": "human-review" }]
     },
     {
       "id": "human-review",
-      "type": "external_control_signal",
-      "accepts": ["approved", "rejected"],
+      "type": "delegate",
+      "agent": "human-review-agent",
+      "input_mapping": { "analysis": "$.combined_analysis" },
       "output_key": "review_decision",
-      "timeout": "P1D",
-      "on_timeout": "escalate",
       "edges": [
-        { "to": "publish", "signal": "approved" },
-        { "to": "discard", "signal": "rejected" }
+        { "to": "publish", "guard": { "path": "$.review_decision.verdict", "eq": "approved" } },
+        { "to": "discard", "guard": "default" }
       ]
     },
     {
@@ -829,7 +828,7 @@ graph TD
 }
 ```
 
-**Key insight.** External Control Signal is the dedicated primitive for suspending execution until an external actor provides a decision. Unlike the other five primitives, it explicitly models the _boundary between autonomous execution and human authority_. The `accepts` field makes the set of valid decisions enumerable and type-safe; the `timeout` and `on_timeout` fields ensure the workflow does not block indefinitely.
+**Key insight.** Human-in-the-loop is not a separate primitive — it emerges from composition. When the `human-review-agent` requires human input, it returns an `input_required` outcome with an `agent_question` and `continuation_id`. The coordinator suspends execution and surfaces the question externally. When the human responds, the coordinator resumes via `resume_async`, injecting the answer into the waiting node. The FlowControl reaction policy can further route based on the `input_required` state via the `escalate` action. This composition approach is both simpler and more flexible than a dedicated primitive — any Delegate node can become a HiL gate without changing graph topology.
 
 ---
 
@@ -837,17 +836,17 @@ graph TD
 
 The table below summarizes the primitive coverage across all nine patterns:
 
-| Pattern | Select | Delegate | Aggregate | Monitor | FlowControl | Ext. Control Signal |
-|---------|:------:|:--------:|:---------:|:-------:|:-----------:|:-------------------:|
-| Sequential Workflow | | ● | | | | |
-| Concurrent Agents | | ● | ● | | ● | |
-| Handoffs | ● | ● | | | | |
-| Mixture of Agents | | ● | ● | | ● | |
-| Reflection | ● | ● | | | ● | |
-| Multi-Agent Debate | | ● | ● | ● | ● | |
-| Group Chat | ● | ● | | ● | ● | |
-| Code Execution | ● | ● | | ● | ● | |
-| Human-in-the-Loop | | ● | ● | | ● | ● |
+| Pattern | Select | Delegate | Aggregate | Monitor | FlowControl |
+|---------|:------:|:--------:|:---------:|:-------:|:-----------:|
+| Sequential Workflow | | ● | | | |
+| Concurrent Agents | | ● | ● | | ● |
+| Handoffs | ● | ● | | | |
+| Mixture of Agents | | ● | ● | | ● |
+| Reflection | ● | ● | | | ● |
+| Multi-Agent Debate | | ● | ● | ● | ● |
+| Group Chat | ● | ● | | ● | ● |
+| Code Execution | ● | ● | | ● | ● |
+| Human-in-the-Loop | | ● | ● | | ● |
 
 Observations:
 
@@ -856,9 +855,9 @@ Observations:
 3. **Select enables branching.** Patterns with data-driven routing use Select for deterministic, inspectable branching.
 4. **Aggregate enables convergence.** Patterns with multiple parallel branches use Aggregate to collect and merge results.
 5. **Monitor enables observation.** Patterns with runtime quality checks or convergence detection use Monitor as a read-only sensor.
-6. **External Control Signal enables human authority.** The HiL pattern uses External Control Signal to model the boundary between autonomous and human-supervised execution.
+6. **Human-in-the-loop emerges from composition.** The HiL pattern uses Delegate (`input_required` outcome) + FlowControl (`escalate` action) to model the boundary between autonomous and human-supervised execution — no dedicated primitive needed.
 
-No pattern required a primitive not in the set. No pattern required framework-specific constructs (conversation managers, chat history stores, agent registries). The six UMAO primitives, composed through the three structural motifs (chain, fan-out/fan-in, loop with guard), are sufficient to express every well-known multi-agent design pattern in the literature.
+No pattern required a primitive not in the set. No pattern required framework-specific constructs (conversation managers, chat history stores, agent registries). The five UMAO primitives, composed through the three structural motifs (chain, fan-out/fan-in, loop with guard), are sufficient to express every well-known multi-agent design pattern in the literature.
 
 ---
 
