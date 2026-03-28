@@ -222,8 +222,8 @@ Each SSE frame carries a single `org.umao.coordination.*` CloudEvent encoded as 
 
 The A2A SSE stream for a UMAO coordination session SHOULD include, at minimum:
 
-- An `org.umao.coordination.execution.started` event when graph execution begins
-- One `org.umao.coordination.primitive.completed` or `org.umao.coordination.primitive.failed` event for each CFB node as it resolves
+- An `org.umao.coordination.graph.created` event when graph execution begins
+- One `org.umao.coordination.node.completed` or `org.umao.coordination.node.failed` event for each CFB node as it resolves
 - A terminal event (`org.umao.coordination.execution.complete` or `org.umao.coordination.execution.terminated`) when the session ends
 
 Additional intermediate events (e.g., `org.umao.coordination.anomaly.detected`) MAY be streamed between primitive events.
@@ -249,10 +249,13 @@ The following `org.umao.coordination.*` CloudEvents types are defined for use as
 
 | CloudEvent Type | Trigger | A2A SSE Role |
 |---|---|---|
-| `org.umao.coordination.execution.started` | Graph execution begins | Session open |
-| `org.umao.coordination.primitive.completed` | A CFB node resolves successfully | Progress |
-| `org.umao.coordination.primitive.failed` | A CFB node fails | Error progress |
-| `org.umao.coordination.anomaly.detected` | Monitor primitive detects anomaly | Diagnostic |
+| `org.umao.coordination.graph.created` | Graph execution begins | Session open |
+| `org.umao.coordination.node.completed` | A CFB node resolves successfully | Progress |
+| `org.umao.coordination.node.failed` | A CFB node fails | Error progress |
+| `org.umao.coordination.node.input_required` | A node requires human/system input | Pause |
+| `org.umao.coordination.graph.failed` | Graph terminates with failed nodes | Error terminal |
+| `org.umao.coordination.monitor.quality_assessed` | Monitor primitive detects anomaly | Diagnostic |
+| `org.umao.coordination.output.produced` | A declared graph output is captured | Progress |
 | `org.umao.coordination.execution.complete` | All terminal nodes resolved | Terminal |
 | `org.umao.coordination.execution.terminated` | External termination signal received | Terminal |
 
