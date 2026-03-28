@@ -560,9 +560,8 @@ A guard condition is a predicate evaluated against materialized state. Guard con
 | `"lte"` | Less than or equal (numeric) |
 | `"in"` | Value is in the provided array |
 | `"not_in"` | Value is not in the provided array |
-| `"exists"` | Field exists in materialized state |
-| `"not_exists"` | Field does not exist in materialized state |
-| `"matches"` | Value matches the provided regular expression string |
+| `"exists"` | Field exists (`true`) or does not exist (`false`) in materialized state. Use `"exists": false` to test absence. |
+| `"matches"` | Value matches a string pattern. Implementations MUST support exact, prefix (`prefix*`), suffix (`*suffix`), and substring (`*contains*`) patterns. Full regular expression support is OPTIONAL. |
 
 **Boolean Combinators:**
 
@@ -584,8 +583,10 @@ The `path` field in a guard condition MUST be a JSONPath expression evaluated ag
 A conforming coordinator MUST support the following JSONPath features:
 - Root operator `$`
 - Child operator `.`
-- Recursive descent `..`
 - Subscript operator `[]` with string and integer indices
+
+A conforming coordinator MAY additionally support:
+- Recursive descent `..`
 - Wildcard `*`
 
 **JSON Example:**

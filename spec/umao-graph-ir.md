@@ -191,6 +191,7 @@ A normalized graph is produced by applying the normalization layer to a raw plan
 
 `Monitor` and `FlowControl` nodes in a normalized graph are designated infra anchors. Infra anchors have the following normative properties:
 
+- Infra anchors are **marked**: the normalization layer MUST set the trait `"runtime_anchor": true` on every infra anchor node. A node is considered an infra anchor for the purposes of patch protection (Section 10.2) when it has BOTH a `cfb_type` of `Monitor` or `FlowControl` AND carries `traits.runtime_anchor == true`. The complementary trait `"executable": false` SHOULD also be set to exclude infra anchors from the scheduler work queue.
 - Infra anchors are **visible**: they MUST appear in the `nodes` array and are observable by all consumers of the graph.
 - Infra anchors are **addressable**: they carry a stable `fb_id` that MUST NOT change after normalization.
 - Infra anchors are **immutable**: their `cfb_type`, `ports`, and core identity MUST NOT be modified after normalization. `traits` and `guard` MAY be updated only via the `ReplaceTraits` and `ReplaceGuard` patch operations, subject to the patch guard rules in Section 10.2.
@@ -217,8 +218,8 @@ The following patch operations are normatively defined for runtime modification 
 
 The following validation rules MUST be enforced by any conformant patch processor:
 
-1. `RemoveNode` MUST be rejected when the target node has `cfb_type` of `Monitor` or `FlowControl`. Infra anchors MUST NOT be removed via hot-patch.
-2. Patch operations MUST NOT mutate the `cfb_type`, `fb_id`, or `ports` fields of a `Monitor` or `FlowControl` infra anchor. `ReplaceTraits` and `ReplaceGuard` are the only permitted mutations on infra anchors.
+1. `RemoveNode` MUST be rejected when the target node is an infra anchor — i.e., it has `cfb_type` of `Monitor` or `FlowControl` AND carries `traits.runtime_anchor == true` (see Section 9.3). Infra anchors MUST NOT be removed via hot-patch.
+2. Patch operations MUST NOT mutate the `cfb_type`, `fb_id`, or `ports` fields of an infra anchor. `ReplaceTraits` and `ReplaceGuard` are the only permitted mutations on infra anchors.
 3. Only the leader-controlled flow path MAY apply patches to a coordination graph. Patch requests from non-leader paths MUST be rejected. Implementations MUST use the `leaderepoch` field (as defined in the UMAO CloudEvents Boundary Profile) to validate patch authority.
 4. A patch that would create a cycle in the graph MUST be rejected.
 5. A patch that would result in dangling edge references (edges referencing absent nodes or ports) MUST be rejected.

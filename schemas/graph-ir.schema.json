@@ -75,7 +75,7 @@
       "type": "object",
       "description": "A Coordination Function Block node. Each node represents one primitive in the coordination topology.",
       "required": ["fb_id", "cfb_type", "ports", "guard"],
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "fb_id": {
           "type": "string",
@@ -95,6 +95,17 @@
         },
         "traits": {
           "$ref": "#/$defs/Traits"
+        },
+        "state": {
+          "type": "object",
+          "description": "Persistent state between executions, populated at runtime. Implementations MAY omit this field when empty.",
+          "additionalProperties": {}
+        },
+        "input_schema": {
+          "description": "Optional JSON Schema describing the node's expected input envelope."
+        },
+        "output_schema": {
+          "description": "Optional JSON Schema describing the node's output envelope."
         }
       }
     },
@@ -217,9 +228,8 @@
             "lte": { "type": "number" },
             "in": { "type": "array" },
             "not_in": { "type": "array" },
-            "exists": { "type": "boolean" },
-            "not_exists": { "type": "boolean" },
-            "matches": { "type": "string", "description": "Regular expression pattern to match against the resolved value." }
+            "exists": { "type": "boolean", "description": "When true, asserts the field exists. When false, asserts the field does not exist. Use 'exists: false' instead of a separate 'not_exists' operator." },
+            "matches": { "type": "string", "description": "String pattern to match against the resolved value. Implementations MUST support exact, prefix (prefix*), suffix (*suffix), and substring (*contains*) patterns. Full regular expression support is OPTIONAL." }
           }
         },
         {
