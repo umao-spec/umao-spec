@@ -25,9 +25,9 @@ UMAO sits **above** A2A and MCP. It answers "what should agents do together" whi
 
 ## Current Status
 
-**Draft Specification — Version 1.0**
+**Community Preview — Version 1.0.0-preview.1**
 
-This is the initial public release. All documents are in Draft status. The specification is open for review, implementation feedback, and contribution.
+This specification was extracted from a reference implementation tested in a production-like environment. All documents are in Community Preview status — the spec is complete and implementable, open for review, feedback, and contribution.
 
 On-wire version marker: `"umao-1.0"`
 

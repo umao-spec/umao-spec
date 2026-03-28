@@ -1,4 +1,4 @@
-# UMAO Core Specification — Version 1.0
+# UMAO Core Specification — Version 1.0.0-preview.1
 
 ---
 
@@ -12,7 +12,14 @@ UMAO separates concerns into three distinct layers: a **Primitive Kernel** (this
 
 ## Status of This Document
 
-This document is the normative specification for UMAO Core, version 1.0. It is intended for implementors building UMAO-conformant coordination runtimes, planners, executors, and tooling.
+| | |
+|---|---|
+| **Status** | Community Preview |
+| **Version** | 1.0.0-preview.1 |
+| **On-wire marker** | `umao-1.0` |
+| **Reference Implementation** | [promptfleet-agents](https://github.com/promptfleet/promptfleet-agents) (Rust) |
+
+This document is the normative specification for UMAO Core. It is intended for implementors building UMAO-conformant coordination runtimes, planners, executors, and tooling.
 
 The key words defined in Section 2.1 apply throughout this document.
 
@@ -897,4 +904,4 @@ The specification borrows notational conventions from IETF RFC standards, and it
 
 ---
 
-*End of UMAO Core Specification — Version 1.0*
+*End of UMAO Core Specification — Version 1.0.0-preview.1*

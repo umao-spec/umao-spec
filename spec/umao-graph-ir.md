@@ -1,4 +1,4 @@
-# UMAO Graph IR Specification — Version 1.0
+# UMAO Graph IR Specification — Version 1.0.0-preview.1
 
 ## Abstract
 

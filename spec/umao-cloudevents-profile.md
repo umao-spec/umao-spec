@@ -1,4 +1,4 @@
-# UMAO CloudEvents Boundary Profile — Version 1.0
+# UMAO CloudEvents Boundary Profile — Version 1.0.0-preview.1
 
 ## Abstract
 

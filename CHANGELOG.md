@@ -6,55 +6,54 @@ The format follows the structure: Version — Date — Status — Summary.
 
 ---
 
-## 1.0.2 — 2026-03-26 — Draft
+## 1.0.0-preview.1 — 2026-03-28 — Community Preview
 
-Primer additions: feature overview, research sources, and future directions. No normative changes.
+Initial Community Preview of the UMAO Specification. Extracted from a reference implementation tested in a production-like environment.
 
-### Added
+### Specification Documents
 
-- **Feature Overview** (`primer/feature-overview.md`): Consolidated feature/capability matrix covering all UMAO 1.0 capabilities across primitives, Graph IR, state model, distributed execution, security, budget enforcement, validation, CloudEvents, A2A binding, pause/resume, defaults, compatibility, conformance, and tooling.
-- **Research Sources** (`primer/research-sources.md`): Intellectual heritage and bibliography tracing UMAO's design to IEC 61131-3/61499 function blocks, multi-agent AI frameworks (OpenAI Swarm, AutoGen, Google ADK, LangGraph, Anthropic, Semantic Kernel), and research papers (Mixture-of-Agents, sparse debate, MetaOrch). Includes research-to-spec mapping table.
-- **Future Directions** (`primer/future-directions.md`): Open research questions (sub-graph composition, neural orchestration, multi-tenant sessions) and extension points (OTel observability mapping, three-tier authority hierarchy, durable workflow persistence).
-- Updated `README.md` to link new primer documents.
-
----
-
-## 1.0.1 — 2026-03-26 — Draft
-
-Implementation alignment update. All changes are backward-compatible within `umao-1.0`.
-
-### Changes
-
-- **Select** (§3.1): Redefined as agent discovery/selection from registry. Branch routing moved to edge-level guard conditions (§5.3/§5.4). Aligns with reference implementation's `execute_select` + `EdgeKind::Conditional`.
-- **Aggregate** (§3.3): Strategies renamed to `collect_only` (default), `vote`, `llm_synthesize`. `wait_for` made OPTIONAL — readiness determined primarily by incoming `depends_on` edges.
-- **Monitor** (§3.4): Two monitoring modes defined — structural detectors (runtime anchors, always-on) and watch conditions (user-defined predicates). Aligns with reference implementation's `detect_signals` + planned watch DSL.
-- **FlowControl** (§3.5): FlowPolicySpec split into SchedulingPolicy (§3.5.1: concurrency, retry, join) and ReactionPolicy (§3.5.2: anomaly routing rules). Aligns with reference implementation's dual policy surfaces.
-- **External Control Signal** (§3.6): Demoted from dedicated primitive to composition pattern (Delegate `input_required` + FlowControl `escalate`). Primitive count: 6 → 5.
-- **Design Patterns** (`primer/design-patterns.md`): New document mapping 9 multi-agent patterns to UMAO primitives with Graph IR examples.
-- **Examples**: Added `reflection-loop.json`, `handoffs.json`, `mixture-of-agents.json`, `human-in-the-loop.json`.
-- **Conformance**: Updated requirement IDs for Select (CORE-008), Aggregate (CORE-009), HiL (CORE-011), and test cases.
-
----
-
-## 1.0 — 2026-03-26 — Draft
-
-Initial public release of the UMAO Specification.
-
-### Included in this release
-
-- `spec/umao-core.md`: Core specification defining coordination primitives, two-phase graph model, state model, security invariants, deterministic defaults, and conformance requirements.
+- `spec/umao-core.md`: Core specification defining coordination primitives (Select, Delegate, Aggregate, Monitor, FlowControl), two-phase graph model, state model, security invariants, deterministic defaults, and conformance requirements.
 - `spec/umao-cloudevents-profile.md`: CloudEvents boundary profile with UMAO extension attributes and lifecycle event types.
 - `spec/umao-graph-ir.md`: Graph Intermediate Representation format specification.
 - `spec/umao-a2a-binding.md`: A2A protocol binding specification.
+
+### Schemas
+
 - `schemas/graph-ir.schema.json`: JSON Schema for Graph IR documents.
 - `schemas/primitive-contracts.schema.json`: JSON Schema for primitive I/O contract shapes.
 - `schemas/cloudevents-extension.json`: JSON Schema for UMAO CloudEvents extension attributes.
-- `schemas/flow-policy.schema.json`: JSON Schema for FlowPolicySpec.
-- `examples/`: Machine-parseable example Graph IR documents.
-- `conformance/`: Conformance test cases and valid/invalid Graph IR fixture files.
-- `primer/`: Non-normative explanatory documents.
+- `schemas/flow-policy.schema.json`: JSON Schema for FlowPolicySpec (SchedulingPolicy + ReactionPolicy).
 
-### Key design decisions in 1.0
+### Examples
+
+- `examples/sequential-pipeline.json`: Single-line delegation chain.
+- `examples/fan-out-fan-in.json`: Parallel with aggregation.
+- `examples/monitored-workflow.json`: With Monitor + FlowControl anchors.
+- `examples/graph-patch.json`: Hot-patch operation.
+- `examples/reflection-loop.json`: Iterative refinement pattern.
+- `examples/handoffs.json`: Agent handoff pattern.
+- `examples/mixture-of-agents.json`: MoA parallel generation + synthesis.
+- `examples/human-in-the-loop.json`: Human-in-the-loop escalation pattern.
+- `examples/cloudevents-envelope.json`: Boundary event examples.
+
+### Conformance
+
+- `conformance/test-cases.md`: Conformance test case descriptions.
+- `conformance/fixtures/valid-graphs/`: Valid Graph IR fixture files.
+- `conformance/fixtures/invalid-graphs/`: Documents that MUST be rejected.
+
+### Primer (Non-normative)
+
+- `primer/primer.md`: Overview and design rationale.
+- `primer/architecture.md`: Architecture overview with diagrams.
+- `primer/iec-61131-heritage.md`: IEC 61131-3 function block lineage.
+- `primer/comparison.md`: Comparison with other orchestration approaches.
+- `primer/design-patterns.md`: 9 multi-agent patterns mapped to UMAO primitives.
+- `primer/feature-overview.md`: Consolidated feature/capability matrix.
+- `primer/research-sources.md`: Intellectual heritage and bibliography.
+- `primer/future-directions.md`: Open research questions and extension points.
+
+### Key design decisions
 
 - On-wire `meta.spec_version` marker: `"umao-1.0"`
 - Neutral namespace: `org.umao.coordination.*` for CloudEvents types
@@ -62,3 +61,5 @@ Initial public release of the UMAO Specification.
 - Two-phase graph model: raw planner graphs (Delegate-only) + normalized graphs
 - Append-only event log as the source of truth for state
 - Single-leader authority model for distributed execution
+- Five primitives: Select, Delegate, Aggregate, Monitor, FlowControl
+- FlowPolicySpec split: SchedulingPolicy (concurrency, retry, join) + ReactionPolicy (anomaly routing)

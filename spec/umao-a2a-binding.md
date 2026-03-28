@@ -1,4 +1,4 @@
-# UMAO A2A Protocol Binding — Version 1.0
+# UMAO A2A Protocol Binding — Version 1.0.0-preview.1
 
 ## Abstract
 
@@ -6,7 +6,7 @@ This document specifies the normative binding between the Unified Multi-Agent Or
 
 ## Status of This Document
 
-This document is a **Draft Specification** published under the Community Specification License 1.0.
+This document is a **Community Preview** specification published under the Community Specification License 1.0.
 
 Feedback and contributions are welcome through the issue tracker and pull request process described in `CONTRIBUTING.md`.
 

@@ -46,23 +46,24 @@ Decisions may be appealed by any Contributor. Appeals are resolved through Maint
 
 ## 4. Specification Versioning
 
-### 4.1 Draft Specifications
+### 4.1 Community Preview Specifications
 
-All specifications begin as Draft Specifications. Draft versions use the format `1.0-draft`, `1.1-draft`, etc.
+All specifications begin as Community Preview. Preview versions use the format `1.0.0-preview.1`, `1.0.0-preview.2`, etc.
 
 ### 4.2 Approved Specifications
 
-A Draft Specification becomes an Approved Specification when:
-- All Maintainers have reviewed the final draft
+A Community Preview specification becomes an Approved Specification when:
+- All Maintainers have reviewed the final preview
 - No unresolved objections remain
 - Conformance test fixtures pass against the specification
 - A formal approval vote passes by consensus or majority
 
 ### 4.3 Version Numbering
 
-- **Major versions** (2.0, 3.0): Breaking changes to normative content
-- **Minor versions** (1.1, 1.2): Backwards-compatible additions to normative content
+- **Major versions** (2.0.0, 3.0.0): Breaking changes to normative content
+- **Minor versions** (1.1.0, 1.2.0): Backwards-compatible additions to normative content
 - **Patch versions** (1.0.1): Errata, clarifications, non-normative updates
+- **Preview versions** (1.0.0-preview.N): Pre-approval iterations during Community Preview
 
 ## 5. Intellectual Property
 
