@@ -264,7 +264,7 @@ Structural detectors are built-in heuristics that observe the coordination runti
 
 - MUST evaluate its detector set after each node completion or failure in the graph.
 - MUST emit a structured `AnomalyEvent` (see `schemas/primitive-contracts.schema.json`) when a detector fires, or `null` when no anomaly is detected.
-- MAY be configured as a **runtime anchor** (`traits.anchor = "true"`) that is automatically injected by the normalization layer and runs after every non-anchor node completes.
+- MAY be configured as a **runtime anchor** (`traits.runtime_anchor = true`) that is automatically injected by the normalization layer and runs after every non-anchor node completes.
 
 **Mode 2: Watch Conditions (User-Defined).**
 
@@ -294,7 +294,8 @@ Watch conditions are user-declared predicates evaluated against materialized sta
   },
   "guard": { "timeout_ms": 120000 },
   "traits": {
-    "anchor": "true",
+    "runtime_anchor": true,
+    "executable": false,
     "observe_nodes": "[\"DELEGATE_RESEARCH\",\"DELEGATE_SYNTHESIS\"]",
     "anomaly_threshold_budget_usd": "0.20",
     "anomaly_threshold_latency_ms": "25000"
@@ -310,7 +311,7 @@ Watch conditions are user-declared predicates evaluated against materialized sta
 
 - A FlowControl node MUST carry at least one policy surface: a `scheduling_policy` (Section 3.5.1), a `reaction_policy` (Section 3.5.2), or both.
 - A FlowControl node MAY be positioned before a set of parallel Delegate nodes to govern their concurrency via `scheduling_policy`.
-- A FlowControl node MAY be configured as a **runtime anchor** (`traits.anchor = "true"`) that receives anomaly events from an upstream Monitor node and routes execution via `reaction_policy`.
+- A FlowControl node MAY be configured as a **runtime anchor** (`traits.runtime_anchor = true`) that receives anomaly events from an upstream Monitor node and routes execution via `reaction_policy`.
 - The coordinator MUST enforce all constraints declared in the attached policies.
 - A FlowControl node MUST NOT have an agent binding.
 - A FlowControl node MUST produce a `FlowControlOutput` envelope containing a `next_coord_action` with one of: `forward`, `loop`, `branch`, `escalate`, or `patch`.
@@ -392,7 +393,8 @@ A ReactionPolicy governs how the FlowControl node routes execution in response t
   },
   "guard": { "timeout_ms": 5000 },
   "traits": {
-    "anchor": "true",
+    "runtime_anchor": true,
+    "executable": false,
     "rules": "{\"input_required\":\"escalate\",\"anomaly_policies\":[{\"match\":{\"severity_gte\":\"high\"},\"action\":\"loop\",\"target\":\"DELEGATE_RESEARCH\",\"max_loops\":2}],\"default_anomaly_action\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
   }
 }

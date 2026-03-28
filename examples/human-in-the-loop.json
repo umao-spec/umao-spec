@@ -41,7 +41,8 @@
       },
       "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 120000},
       "traits": {
-        "anchor": "true",
+        "runtime_anchor": true,
+        "executable": false,
         "observe_nodes": "[\"DELEGATE_ANALYSIS_A\",\"DELEGATE_ANALYSIS_B\"]"
       }
     },
@@ -54,7 +55,8 @@
       },
       "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 5000},
       "traits": {
-        "anchor": "true",
+        "runtime_anchor": true,
+        "executable": false,
         "rules": "{\"input_required\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
       }
     },

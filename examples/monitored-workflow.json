@@ -31,7 +31,8 @@
       },
       "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 120000},
       "traits": {
-        "anchor": "true",
+        "runtime_anchor": true,
+        "executable": false,
         "observe_nodes": "[\"DELEGATE_RESEARCH\",\"DELEGATE_SYNTHESIS\"]",
         "anomaly_threshold_budget_usd": "0.20",
         "anomaly_threshold_latency_ms": "25000"
@@ -46,7 +47,8 @@
       },
       "guard": {"retry": 0, "budget_usd": 0, "timeout_ms": 5000},
       "traits": {
-        "anchor": "true",
+        "runtime_anchor": true,
+        "executable": false,
         "rules": "{\"input_required\":\"escalate\",\"anomaly_policies\":[{\"match\":{\"severity_gte\":\"high\"},\"action\":\"loop\",\"target\":\"DELEGATE_RESEARCH\",\"max_loops\":2,\"reason_template\":\"Anomaly detected: {kind}\"}],\"default_anomaly_action\":\"escalate\",\"no_anomaly_action\":\"forward\"}"
       }
     }
