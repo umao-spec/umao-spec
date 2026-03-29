@@ -86,7 +86,8 @@ See [`conformance/`](conformance/) for test fixtures.
 
 ## Reference Implementations
 
-- [**promptfleet-agents**](https://github.com/promptfleet/promptfleet-agents) — OSS Rust crate library implementing UMAO primitives, Graph IR, and A2A binding
+- [**umao-rs**](https://github.com/umao-spec/umao-rs) — Vendor-neutral Rust crate library (`umao_core`, `umao_executor`, `umao_a2a`). Apache 2.0
+- [**promptfleet-agents**](https://github.com/promptfleet/promptfleet-agents) — OSS Rust agent framework with `umao_agents` crate bridging UMAO to real A2A agents
 
 Additional implementations are welcome. See [`NOTICES.md`](NOTICES.md) to register your implementation.
 
