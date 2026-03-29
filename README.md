@@ -89,7 +89,7 @@ See [`conformance/`](conformance/) for test fixtures.
 - [**umao-rs**](https://github.com/umao-spec/umao-rs) — Vendor-neutral Rust crate library (`umao_core`, `umao_executor`, `umao_a2a`). Apache 2.0
 - [**promptfleet-agents**](https://github.com/promptfleet/promptfleet-agents) — OSS Rust agent framework with `umao_agents` crate bridging UMAO to real A2A agents
 
-Additional implementations are welcome. See [`NOTICES.md`](NOTICES.md) to register your implementation.
+Additional implementations are welcome.
 
 ---
 
@@ -103,16 +103,17 @@ Additional implementations are welcome. See [`NOTICES.md`](NOTICES.md) to regist
 
 ## How to Contribute
 
-1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for the contribution process
-2. Open a GitHub Issue for proposed changes or questions
-3. Submit a pull request — your contribution accepts the [Community Specification License 1.0](LICENSE.md)
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+2. Use [GitHub Issues](https://github.com) for proposed changes or questions.
+3. Follow the project [Code of Conduct](CODE_OF_CONDUCT.md).
+4. See [MAINTAINERS.md](MAINTAINERS.md) for current project stewardship.
+5. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
-See [`GOVERNANCE.md`](GOVERNANCE.md) for the decision process and maintainer roles.
+General contact: `oss-support@promptfleet.ai`
+Security reports: `security@promptfleet.ai`
 
 ---
 
 ## License
 
-The UMAO Specification is licensed under the [Community Specification License 1.0](LICENSE.md).
-
-Source code in `examples/` and `schemas/` is additionally available under [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+The UMAO Specification and repository contents are licensed under the [Apache License 2.0](LICENSE.md).

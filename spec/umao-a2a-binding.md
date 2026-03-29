@@ -6,9 +6,9 @@ This document specifies the normative binding between the Unified Multi-Agent Or
 
 ## Status of This Document
 
-This document is a **Community Preview** specification published under the Community Specification License 1.0.
+This document is a preview specification released under the Apache License 2.0.
 
-Feedback and contributions are welcome through the issue tracker and pull request process described in `CONTRIBUTING.md`.
+Feedback and contributions are welcome through issues and pull requests.
 
 ## Table of Contents
 

@@ -1,45 +1,25 @@
-# Contributor Covenant Code of Conduct
+# Code of Conduct
 
-## Our Pledge
+We want the UMAO project to be open, constructive, and respectful.
 
-We as members, contributors, and leaders pledge to make participation in our community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
+## Expected Behavior
 
-We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
+- Be respectful and professional.
+- Assume good intent and discuss ideas in good faith.
+- Give constructive feedback and stay focused on the technical topic.
+- Help make the project welcoming to contributors with different backgrounds and levels of experience.
 
-## Our Standards
+## Unacceptable Behavior
 
-Examples of behavior that contributes to a positive environment for our community include:
+- Harassment, intimidation, or discrimination.
+- Personal attacks, insults, or hostile behavior.
+- Doxxing or sharing private information without permission.
+- Disruptive, bad-faith, or abusive conduct in project spaces.
 
-* Demonstrating empathy and kindness toward other people
-* Being respectful of differing opinions, viewpoints, and experiences
-* Giving and gracefully accepting constructive feedback
-* Accepting responsibility and apologizing to those affected by our mistakes, and learning from the experience
-* Focusing on what is best not just for us as individuals, but for the overall community
+## Maintainer Responsibilities
 
-Examples of unacceptable behavior include:
+Maintainers may edit, remove, or reject comments, issues, pull requests, and other contributions that are not aligned with this Code of Conduct. They may also temporarily or permanently restrict participation when necessary to protect the project and its community.
 
-* The use of sexualized language or imagery, and sexual attention or advances of any kind
-* Trolling, insulting or derogatory comments, and personal or political attacks
-* Public or private harassment
-* Publishing others' private information, such as a physical or email address, without their explicit permission
-* Other conduct which could reasonably be considered inappropriate in a professional setting
+## Reporting
 
-## Enforcement Responsibilities
-
-Community leaders are responsible for clarifying and enforcing our standards of acceptable behavior and will take appropriate and fair corrective action in response to any behavior that they deem inappropriate, threatening, offensive, or harmful.
-
-Community leaders have the right and responsibility to remove, edit, or reject comments, commits, code, wiki edits, issues, and other contributions that are not aligned to this Code of Conduct, and will communicate reasons for moderation decisions when appropriate.
-
-## Scope
-
-This Code of Conduct applies within all community spaces, and also applies when an individual is officially representing the community in public spaces.
-
-## Enforcement
-
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at umao-conduct@promptfleet.com. All complaints will be reviewed and investigated promptly and fairly.
-
-All community leaders are obligated to respect the privacy and security of the reporter of any incident.
-
-## Attribution
-
-This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1, available at https://www.contributor-covenant.org/version/2/1/code_of_conduct.html.
+If you experience or witness unacceptable behavior, contact the maintainers privately at `oss-support@promptfleet.ai`. Public issue threads should not be used for conduct reports.
